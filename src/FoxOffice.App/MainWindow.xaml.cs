@@ -142,6 +142,9 @@ public partial class MainWindow : Window
     private void OpenConvert(object s, RoutedEventArgs e) => OpenTools(3);
     private void OpenPdfStudio(object s, RoutedEventArgs e) => new PdfStudioWindow { Owner = this }.Show();
     private void OpenSearch(object s, RoutedEventArgs e) => new SearchWindow { Owner = this }.Show();
+    private void OpenHistory(object s, RoutedEventArgs e) => new HistoryWindow(Selected?.FilePath) { Owner = this }.Show();
+    private void OpenMailMerge(object s, RoutedEventArgs e) => new MailMergeWindow { Owner = this }.Show();
+    private void OpenReview(object s, RoutedEventArgs e) => new ReviewWindow(Selected?.FilePath) { Owner = this }.Show();
     private void OpenVault(object s, RoutedEventArgs e) => new VaultWindow { Owner = this }.Show();
     private void OpenSealAnalysis(object s, RoutedEventArgs e) => new SealAnalysisWindow { Owner = this }.Show();
     private void OpenCompare(object s, RoutedEventArgs e) => new CompareWindow { Owner = this }.Show();

@@ -58,4 +58,18 @@ mkdir "$TMP/index-root"; cp "$TMP/a.pdf" "$TMP/deck.pptx" "$TMP/index-root/"; pr
 "$DOTNET_BIN" "$CLI" index-search --index "$TMP/index.foxindex" --query 'unique phrase' --json > "$TMP/hits.json"
 python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["Entries"][0]["Name"]=="source.bin"; assert json.load(open(sys.argv[2]))["Entries"]==[]; assert len(json.load(open(sys.argv[3])))==1' "$TMP/vault.json" "$TMP/decoy.json" "$TMP/hits.json"
 if printf 'wrong password\n' | "$DOTNET_BIN" "$CLI" vault-list --input "$TMP/test.foxvault" --password-stdin >/dev/null 2>&1; then echo 'wrong vault password accepted' >&2; exit 1; fi
+printf 'Dear {{Name}}\nPlan: {{Plan}}\n' > "$TMP/template.txt"; printf 'Name,Plan\nAlice,Premium\n' > "$TMP/merge.csv"
+"$DOTNET_BIN" "$CLI" docx-create --input "$TMP/template.txt" --output "$TMP/template.docx"
+"$DOTNET_BIN" "$CLI" mail-merge --template "$TMP/template.docx" --csv "$TMP/merge.csv" --output-dir "$TMP/merged-docs" --name-column Name > "$TMP/merge.json"
+"$DOTNET_BIN" "$CLI" docx-read --input "$TMP/merged-docs/Alice.docx" --output "$TMP/merged.txt"
+"$DOTNET_BIN" "$CLI" history-capture --input "$TMP/source.bin" --history "$TMP/history" --comment initial > "$TMP/version.json"
+"$DOTNET_BIN" "$CLI" history-verify --history "$TMP/history"
+python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["Id"])' "$TMP/version.json" > "$TMP/version-id"
+VERSION_ID="$(<"$TMP/version-id")"
+"$DOTNET_BIN" "$CLI" history-restore --history "$TMP/history" --id "$VERSION_ID" --output "$TMP/history-restored.bin"
+cmp "$TMP/source.bin" "$TMP/history-restored.bin"
+python3 -c 'import sys; text=open(sys.argv[1]).read(); assert "Dear Alice" in text and "Plan: Premium" in text' "$TMP/merged.txt"
+"$DOTNET_BIN" "$CLI" comment-add --input "$TMP/merged-docs/Alice.docx" --output "$TMP/reviewed.docx" --anchor Alice --author Tester --comment Reviewed
+"$DOTNET_BIN" "$CLI" comment-list --input "$TMP/reviewed.docx" > "$TMP/comments.json"
+python3 -c 'import json,sys; data=json.load(open(sys.argv[1])); assert len(data)==1 and data[0]["Text"]=="Reviewed"' "$TMP/comments.json"
 echo 'FoxOffice CLI integration: PASS'

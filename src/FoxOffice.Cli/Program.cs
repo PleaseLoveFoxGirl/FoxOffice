@@ -64,11 +64,18 @@ FoxOffice 0.4.0
   foxoffice pdf-merge --output FILE INPUT.pdf...
   foxoffice pdf-extract|pdf-rotate --input IN.pdf --output OUT.pdf --pages 1,3-5 [--angle 90] [--password-stdin]
   foxoffice pdf-protect --input IN.pdf --output OUT.pdf --password-stdin
-  foxoffice pptx-read|pptx-create --input FILE --output FILE
+  foxoffice docx-read|docx-create|pptx-read|pptx-create --input FILE --output FILE
   foxoffice formula-calc --input csv|xlsx --output csv|xlsx
   foxoffice index-build --root DIR --output INDEX
   foxoffice index-search --index INDEX --query TEXT [--json]
   foxoffice search --root DIR --query TEXT [--json]
+  foxoffice history-capture --input FILE [--history DIR] [--comment TEXT]
+  foxoffice history-list|history-verify --history DIR
+  foxoffice history-restore --history DIR --id ID --output FILE
+  foxoffice mail-merge --template T.docx --csv DATA.csv --output-dir DIR --name-column NAME
+  foxoffice comment-list --input FILE
+  foxoffice comment-add --input IN.docx --output OUT.docx --anchor TEXT --author NAME --comment TEXT [--occurrence N]
+  foxoffice revisions-resolve --input IN.docx --output OUT.docx --accept true|false
 Passwords are never accepted as command-line arguments. With --password-stdin, block creation reads the block password first and optional signing-key password second.
 """);
 
