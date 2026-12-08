@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FoxOffice.App/FoxOffice.App.csproj" />
+    <Project Path="src/FoxOffice.Core/FoxOffice.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FoxOffice.Tests/FoxOffice.Tests.csproj" />
+  </Folder>
+</Solution>

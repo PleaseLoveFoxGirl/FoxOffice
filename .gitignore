@@ -1,0 +1,9 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.pdb
+src/FoxOffice.App/tools/*.exe
+artifacts/
+TestResults/
