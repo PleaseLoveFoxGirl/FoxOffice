@@ -82,7 +82,7 @@ public sealed class EditorTab : UserControl
     public string GetContent()
     {
         if (Kind == EditorKind.Text) return text!.Text;
-        if (Kind == EditorKind.Spreadsheet) return Csv.Serialize(GetSheetRows());
+        if (Kind == EditorKind.Spreadsheet) { grid?.CommitEdit(DataGridEditingUnit.Cell, true); grid?.CommitEdit(DataGridEditingUnit.Row, true); return Csv.Serialize(GetSheetRows()); }
         StoreSlide(); return deck!.Serialize();
     }
     private List<IReadOnlyList<string>> GetSheetRows()

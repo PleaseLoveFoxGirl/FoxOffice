@@ -11,7 +11,7 @@ namespace FoxOffice.App;
 
 public partial class MainWindow : Window
 {
-    private readonly OfficeSettings settings; private readonly DispatcherTimer autosave;
+    private readonly OfficeSettings settings; private readonly DispatcherTimer autosave; private bool focusMode;
     public MainWindow()
     {
         InitializeComponent(); settings = OfficeSettingsStore.Load(); ApplyTheme(); BuildRecent(); AddWelcome(); RecoverFiles();
@@ -97,11 +97,15 @@ public partial class MainWindow : Window
         if (Selected is not EditorTab editor || Tabs.SelectedItem is not TabItem item) return; Tabs.Items.Remove(item); var window = new MainWindow(); window.AdoptEditor(editor); window.Show(); AddWelcome();
     }
     private void NewWindow(object s, RoutedEventArgs e) => new MainWindow().Show();
+    private void ToggleFocusMode(object s, RoutedEventArgs e) => SetFocusMode(!focusMode);
+    private void SetFocusMode(bool enabled) { focusMode = enabled; Topmost = enabled; WindowStyle = enabled ? WindowStyle.None : WindowStyle.SingleBorderWindow; ResizeMode = enabled ? ResizeMode.NoResize : ResizeMode.CanResize; WindowState = enabled ? WindowState.Maximized : WindowState.Normal; }
+    private void OpenBlock(object s, RoutedEventArgs e) => new BlockWindow(() => Selected) { Owner = this }.Show();
     private void OpenTools(int tab) => new ToolsWindow(tab) { Owner = this }.Show();
     private void OpenSignatures(object s, RoutedEventArgs e) => OpenTools(0);
     private void OpenHashes(object s, RoutedEventArgs e) => OpenTools(1);
     private void OpenMetadata(object s, RoutedEventArgs e) => OpenTools(2);
     private void OpenConvert(object s, RoutedEventArgs e) => OpenTools(3);
+    private void OpenSealAnalysis(object s, RoutedEventArgs e) => new SealAnalysisWindow { Owner = this }.Show();
     private void OpenCompare(object s, RoutedEventArgs e) => new CompareWindow { Owner = this }.Show();
     private void OpenTemplates(object s, RoutedEventArgs e) => new TemplateWindow(AdoptEditor) { Owner = this }.Show();
     private void OpenCrypto(object s, RoutedEventArgs e) => new CryptoWindow { Owner = this }.Show();
@@ -113,6 +117,7 @@ public partial class MainWindow : Window
     private void WindowDrop(object s, DragEventArgs e) { if (e.Data.GetData(DataFormats.FileDrop) is string[] files) foreach (string file in files) OpenPath(file); }
     private void WindowKeyDown(object s, KeyEventArgs e)
     {
+        if (e.Key == Key.Escape && focusMode) { SetFocusMode(false); e.Handled = true; return; } if (e.Key == Key.F11) { SetFocusMode(!focusMode); e.Handled = true; return; }
         if (Keyboard.Modifiers != ModifierKeys.Control) return; if (e.Key == Key.S) SaveSelected(s, e); else if (e.Key == Key.O) OpenFiles(s, e); else if (e.Key == Key.N) NewDocument(s, e); else if (e.Key == Key.P) PrintSelected(s, e); else if (e.Key == Key.W) CloseSelected(s, e); else return; e.Handled = true;
     }
     private void TabsChanged(object s, SelectionChangedEventArgs e) { if (Selected is EditorTab editor) Status.Text = editor.FilePath ?? "未保存内容"; }
