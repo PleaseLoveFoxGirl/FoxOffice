@@ -10,11 +10,12 @@ namespace FoxOffice.App;
 
 public sealed class BlockWindow : Window
 {
-    private readonly ListBox files = new() { DisplayMemberPath = "Display" }; private readonly Func<EditorTab?>? currentEditor; private FoxBlockDocument? current;
+    private readonly ListBox files = new() { DisplayMemberPath = "Display" }; private readonly Func<EditorTab?>? currentEditor; private FoxBlockDocument? current; private readonly List<byte[]> transientBuffers = [];
+    public BlockWindow(IEnumerable<(string Name, string Kind, byte[] Data)> prepared) : this((Func<EditorTab?>?)null) { foreach (var item in prepared) { transientBuffers.Add(item.Data); files.Items.Add(new BlockSource("内存快照：" + item.Name, item.Name, item.Kind, () => item.Data)); } }
     public BlockWindow(Func<EditorTab?>? currentEditor = null)
     {
         this.currentEditor = currentEditor;
-        Title = "FoxBlock 泛格式安全块"; Width = 900; Height = 610; var tabs = new TabControl(); tabs.Items.Add(new TabItem { Header = "创建固定尺寸块", Content = CreateTab() }); tabs.Items.Add(new TabItem { Header = "打开 / 验签 / 导出", Content = OpenTab() }); Content = tabs; Closed += (_, _) => current?.Dispose();
+        Title = "FoxBlock 泛格式安全块"; Width = 900; Height = 610; var tabs = new TabControl(); tabs.Items.Add(new TabItem { Header = "创建固定尺寸块", Content = CreateTab() }); tabs.Items.Add(new TabItem { Header = "打开 / 验签 / 导出", Content = OpenTab() }); Content = tabs; Closed += (_, _) => { current?.Dispose(); foreach (byte[] buffer in transientBuffers) CryptographicOperations.ZeroMemory(buffer); };
     }
     private UIElement CreateTab()
     {

@@ -101,6 +101,13 @@ public sealed class EditorTab : UserControl
     private string RecoveryDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FoxOffice", "recovery");
     private string RecoveryExtension => Kind == EditorKind.Spreadsheet ? ".csv" : Kind == EditorKind.Presentation ? ".fodeck" : ".txt";
     private void DeleteRecovery() { try { string path = Path.Combine(RecoveryDirectory, RecoveryId + RecoveryExtension); if (File.Exists(path)) File.Delete(path); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
+    public UIElement CreatePreview()
+    {
+        UIElement preview; if (Kind == EditorKind.Text) preview = new TextBlock { Text = text!.Text.Length > 4000 ? text.Text[..4000] : text.Text, TextWrapping = TextWrapping.Wrap, FontSize = 15, Foreground = Brushes.Black };
+        else if (Kind == EditorKind.Spreadsheet) preview = new DataGrid { ItemsSource = table!.DefaultView, IsReadOnly = true, CanUserAddRows = false, CanUserDeleteRows = false, AutoGenerateColumns = true, Background = Brushes.White, Foreground = Brushes.Black };
+        else { StoreSlide(); int index = Math.Max(0, slides?.SelectedIndex ?? 0); var slide = deck!.Slides[index]; preview = new StackPanel { Children = { new TextBlock { Text = slide.Title, FontSize = 28, FontWeight = FontWeights.Bold, Foreground = Brushes.Black }, new TextBlock { Text = slide.Body, FontSize = 17, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Black } } }; }
+        return new Border { Width = 480, Height = 320, Padding = new Thickness(22), Background = Brushes.White, Child = preview };
+    }
     public void Print()
     {
         var dialog = new PrintDialog(); if (dialog.ShowDialog() != true) return;

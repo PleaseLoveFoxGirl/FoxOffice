@@ -8,7 +8,7 @@
       </MenuItem>
       <MenuItem Header="工具(_T)"><MenuItem Header="模板中心" Click="OpenTemplates"/><MenuItem Header="文档对比" Click="OpenCompare"/><Separator/><MenuItem Header="数字签名与验证" Click="OpenSignatures"/><MenuItem Header="文件完整性校验" Click="OpenHashes"/><MenuItem Header="元数据清理" Click="OpenMetadata"/><MenuItem Header="叠印统计分析" Click="OpenSealAnalysis"/><MenuItem Header="格式转换" Click="OpenConvert"/></MenuItem>
       <MenuItem Header="安全(_S)"><MenuItem Header="加密 / 解密" Click="OpenCrypto"/><MenuItem Header="泛格式安全块" Click="OpenBlock"/><MenuItem Header="密钥管理" Click="OpenKeys"/><MenuItem Header="审计日志" Click="OpenAudit"/><MenuItem Header="批量加密" Click="OpenBatch"/></MenuItem>
-      <MenuItem Header="窗口(_W)"><MenuItem Header="将当前标签移到新窗口" Click="DetachSelected"/><MenuItem Header="新建主窗口" Click="NewWindow"/><MenuItem Header="专注展示模式（F11 / Esc 退出）" Click="ToggleFocusMode"/></MenuItem>
+      <MenuItem Header="窗口(_W)"><MenuItem Header="将当前标签移到新窗口" Click="DetachSelected"/><MenuItem Header="新建主窗口" Click="NewWindow"/><MenuItem Header="二进制与深度观察器" Click="OpenInspector"/><MenuItem Header="专注展示模式（F11 / Esc 退出）" Click="ToggleFocusMode"/></MenuItem>
       <MenuItem Header="设置(_T)"><MenuItem Header="首选项" Click="OpenSettings"/></MenuItem>
     </Menu>
     <ToolBarTray DockPanel.Dock="Top" Background="{StaticResource PanelBrush}"><ToolBar>
@@ -17,6 +17,6 @@
       <Button Content="加密" Click="OpenCrypto"/><Button Content="密钥" Click="OpenKeys"/><Button Content="审计" Click="OpenAudit"/><Button Content="批处理" Click="OpenBatch"/><Separator/><Button Content="拆分窗口" Click="DetachSelected"/>
     </ToolBar></ToolBarTray>
     <StatusBar DockPanel.Dock="Bottom"><StatusBarItem><TextBlock x:Name="Status" Text="就绪"/></StatusBarItem><Separator/><StatusBarItem><TextBlock Text="FoxOffice · PQSeal + FoxLedger"/></StatusBarItem></StatusBar>
-    <TabControl x:Name="Tabs" Margin="6" SelectionChanged="TabsChanged"/>
+    <TabControl x:Name="Tabs" Margin="6" SelectionChanged="TabsChanged" PreviewMouseLeftButtonDown="TabsMouseDown" PreviewMouseMove="TabsMouseMove" MouseLeave="TabsMouseLeave" DragOver="TabsDragOver" DragLeave="TabsDragLeave" Drop="TabsDrop" AllowDrop="True"/>
   </DockPanel>
 </Window>

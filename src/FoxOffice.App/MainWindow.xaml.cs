@@ -2,7 +2,11 @@ using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using FoxOffice.Core;
 using Microsoft.Win32;
@@ -12,11 +16,42 @@ namespace FoxOffice.App;
 public partial class MainWindow : Window
 {
     private readonly OfficeSettings settings; private readonly DispatcherTimer autosave; private bool focusMode;
+    private Point dragStart; private TabItem? draggedTab; private TabInsertionAdorner? insertionAdorner; private readonly DispatcherTimer hoverTimer = new() { Interval = TimeSpan.FromMilliseconds(650) }; private TabItem? hoverTab; private Window? hoverPopup; private InspectorWindow? inspector;
     public MainWindow()
     {
         InitializeComponent(); settings = OfficeSettingsStore.Load(); ApplyTheme(); BuildRecent(); AddWelcome(); RecoverFiles();
         autosave = new DispatcherTimer { Interval = TimeSpan.FromSeconds(settings.AutoSaveSeconds) }; autosave.Tick += (_, _) => AutoSave(); if (settings.AutoSave) autosave.Start();
+        hoverTimer.Tick += (_, _) => { hoverTimer.Stop(); ShowHoverPreview(); }; Closed += (_, _) => { hoverTimer.Stop(); HideHoverPreview(); RemoveInsertion(); };
     }
+
+    private TabItem? TabAt(DependencyObject? source) => source is null ? null : ItemsControl.ContainerFromElement(Tabs, source) as TabItem;
+    private void TabsMouseDown(object s, MouseButtonEventArgs e) { if (e.ChangedButton != MouseButton.Left) return; HideHoverPreview(); draggedTab = TabAt(e.OriginalSource as DependencyObject); dragStart = e.GetPosition(Tabs); }
+    private void TabsMouseMove(object s, MouseEventArgs e)
+    {
+        if (draggedTab is not null && e.LeftButton == MouseButtonState.Pressed) { Point now = e.GetPosition(Tabs); if (Math.Abs(now.X - dragStart.X) >= SystemParameters.MinimumHorizontalDragDistance || Math.Abs(now.Y - dragStart.Y) >= SystemParameters.MinimumVerticalDragDistance) { var tab = draggedTab; try { DragDrop.DoDragDrop(tab, new DataObject("FoxOffice.Tab", tab), DragDropEffects.Move); } finally { draggedTab = null; RemoveInsertion(); HideHoverPreview(); } e.Handled = true; } return; }
+        if (e.LeftButton == MouseButtonState.Pressed) { HideHoverPreview(); return; } var hovered = TabAt(e.OriginalSource as DependencyObject); if (ReferenceEquals(hovered, hoverTab) && hoverTimer.IsEnabled) return; HideHoverPreview(); hoverTab = hovered; if (hovered is not null) hoverTimer.Start();
+    }
+    private (int Index, double X) InsertionAt(TabItem tab, Point position)
+    {
+        var others = Tabs.Items.OfType<TabItem>().Where(item => item != tab).ToList(); int index = others.Count; double x = 0; for (int i = 0; i < others.Count; i++) { var item = others[i]; Point topLeft = item.TranslatePoint(new Point(), Tabs); if (position.X < topLeft.X + item.ActualWidth / 2) { index = i; x = topLeft.X; break; } if (i == others.Count - 1) x = topLeft.X + item.ActualWidth; } return (index, x);
+    }
+    private void ShowInsertion(TabItem tab, Point position)
+    {
+        var insertion = InsertionAt(tab, position); if (insertionAdorner is null) { var layer = AdornerLayer.GetAdornerLayer(Tabs) ?? throw new InvalidOperationException("Tab adorner layer unavailable"); insertionAdorner = new TabInsertionAdorner(Tabs); layer.Add(insertionAdorner); } insertionAdorner.X = insertion.X; insertionAdorner.Label = $"插入第 {insertion.Index + 1} 页"; insertionAdorner.InvalidateVisual();
+    }
+    private void RemoveInsertion() { if (insertionAdorner is null) return; AdornerLayer.GetAdornerLayer(Tabs)?.Remove(insertionAdorner); insertionAdorner = null; }
+    private void TabsDragOver(object s, DragEventArgs e) { var tab = e.Data.GetData("FoxOffice.Tab") as TabItem; if (tab is null || !ReferenceEquals(tab.Parent, Tabs) && !Tabs.Items.Contains(tab)) return; e.Effects = DragDropEffects.Move; ShowInsertion(tab, e.GetPosition(Tabs)); e.Handled = true; }
+    private void TabsDragLeave(object s, DragEventArgs e) => RemoveInsertion();
+    private void TabsDrop(object s, DragEventArgs e)
+    {
+        var tab = e.Data.GetData("FoxOffice.Tab") as TabItem; if (tab is null || !Tabs.Items.Contains(tab)) return; var insertion = InsertionAt(tab, e.GetPosition(Tabs)); Tabs.Items.Remove(tab); Tabs.Items.Insert(Math.Clamp(insertion.Index, 0, Tabs.Items.Count), tab); Tabs.SelectedItem = tab; RemoveInsertion(); e.Handled = true;
+    }
+    private void ShowHoverPreview()
+    {
+        if (hoverTab?.Content is not EditorTab editor || !Tabs.Items.Contains(hoverTab)) return; try { UIElement page = editor.CreatePreview(); page.Measure(new Size(480, 320)); page.Arrange(new Rect(0, 0, 480, 320)); var full = new RenderTargetBitmap(480, 320, 96, 96, PixelFormats.Pbgra32); full.Render(page); full.Freeze(); var pixels = new TransformedBitmap(full, new ScaleTransform(0.2, 0.2)); pixels.Freeze(); var image = new Image { Source = pixels, Width = 384, Height = 256, Stretch = Stretch.Fill }; RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor); var panel = new StackPanel { Children = { new TextBlock { Text = editor.Title, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 7) }, image, new TextBlock { Text = "像素化内容预览 · 不修改文档或安全块", Margin = new Thickness(0, 7, 0, 0), FontSize = 11, Foreground = Brushes.DimGray } } }; Point mouse = Tabs.PointToScreen(Mouse.GetPosition(Tabs)); var area = SystemParameters.WorkArea; hoverPopup = new Window { Width = 414, Height = 326, Left = Math.Clamp(mouse.X + 18, area.Left, Math.Max(area.Left, area.Right - 414)), Top = Math.Clamp(mouse.Y + 18, area.Top, Math.Max(area.Top, area.Bottom - 326)), Owner = this, WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, AllowsTransparency = true, Background = Brushes.Transparent, ShowInTaskbar = false, ShowActivated = false, Topmost = true, Content = new Border { Child = panel, Padding = new Thickness(12), Background = Brushes.White, BorderBrush = Brushes.LightGray, BorderThickness = new Thickness(1), Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 12, ShadowDepth = 2, Opacity = 0.25 } } }; hoverPopup.Show(); } catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException) { Status.Text = "悬停预览不可用：" + ex.Message; HideHoverPreview(); }
+    }
+    private void HideHoverPreview() { hoverTimer.Stop(); if (hoverPopup is not null) { hoverPopup.Close(); hoverPopup.Content = null; hoverPopup = null; } hoverTab = null; }
+    private void TabsMouseLeave(object s, MouseEventArgs e) { if (!Tabs.IsMouseOver) HideHoverPreview(); }
     private void ApplyTheme()
     {
         Application.Current.Resources["WindowBrush"] = settings.DarkTheme ? new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(25, 31, 42)) : new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(244, 247, 251));
@@ -37,7 +72,7 @@ public partial class MainWindow : Window
         if (Tabs.Items.Count == 1 && Tabs.Items[0] is TabItem { Header: "欢迎" }) Tabs.Items.Clear();
         var item = new TabItem { Content = editor }; var header = new StackPanel { Orientation = Orientation.Horizontal }; var title = new TextBlock { Text = editor.Title, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
         var close = new Button { Content = "×", Padding = new Thickness(5, 0, 5, 0), MinHeight = 24, Margin = new Thickness(0, 0, 0, 0) }; close.Click += (_, _) => CloseEditor(item); header.Children.Add(title); header.Children.Add(close); item.Header = header;
-        editor.Changed += (_, _) => title.Text = editor.Title; Tabs.Items.Add(item); Tabs.SelectedItem = item; Status.Text = editor.FilePath ?? "新建内容";
+        editor.Changed += (_, _) => { title.Text = editor.Title; if (ReferenceEquals(Selected, editor)) inspector?.ContentChanged(editor); }; Tabs.Items.Add(item); Tabs.SelectedItem = item; Status.Text = editor.FilePath ?? "新建内容";
     }
     private EditorTab? Selected => (Tabs.SelectedItem as TabItem)?.Content as EditorTab;
     private void NewDocument(object s, RoutedEventArgs e) => AdoptEditor(EditorTab.New(EditorKind.Text));
@@ -112,6 +147,7 @@ public partial class MainWindow : Window
     private void OpenKeys(object s, RoutedEventArgs e) => new KeyManagerWindow { Owner = this }.Show();
     private void OpenAudit(object s, RoutedEventArgs e) => new AuditWindow { Owner = this }.Show();
     private void OpenBatch(object s, RoutedEventArgs e) => new BatchWindow { Owner = this }.Show();
+    private void OpenInspector(object s, RoutedEventArgs e) { if (inspector is null) { inspector = new InspectorWindow { Owner = this }; inspector.Closed += (_, _) => inspector = null; } inspector.ShowEditor(Selected); inspector.Show(); inspector.Activate(); }
     private void OpenSettings(object s, RoutedEventArgs e) { var dialog = new SettingsWindow(settings) { Owner = this }; if (dialog.ShowDialog() == true) { OfficeSettingsStore.Save(settings); ApplyTheme(); autosave.Interval = TimeSpan.FromSeconds(settings.AutoSaveSeconds); autosave.IsEnabled = settings.AutoSave; } }
     private void ExitClicked(object s, RoutedEventArgs e) => Close();
     private void WindowDrop(object s, DragEventArgs e) { if (e.Data.GetData(DataFormats.FileDrop) is string[] files) foreach (string file in files) OpenPath(file); }
@@ -120,5 +156,5 @@ public partial class MainWindow : Window
         if (e.Key == Key.Escape && focusMode) { SetFocusMode(false); e.Handled = true; return; } if (e.Key == Key.F11) { SetFocusMode(!focusMode); e.Handled = true; return; }
         if (Keyboard.Modifiers != ModifierKeys.Control) return; if (e.Key == Key.S) SaveSelected(s, e); else if (e.Key == Key.O) OpenFiles(s, e); else if (e.Key == Key.N) NewDocument(s, e); else if (e.Key == Key.P) PrintSelected(s, e); else if (e.Key == Key.W) CloseSelected(s, e); else return; e.Handled = true;
     }
-    private void TabsChanged(object s, SelectionChangedEventArgs e) { if (Selected is EditorTab editor) Status.Text = editor.FilePath ?? "未保存内容"; }
+    private void TabsChanged(object s, SelectionChangedEventArgs e) { HideHoverPreview(); if (Selected is EditorTab editor) Status.Text = editor.FilePath ?? "未保存内容"; inspector?.ShowEditor(Selected); }
 }

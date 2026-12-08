@@ -1,64 +1,76 @@
-# FoxOffice 0.2.0
+# FoxOffice 0.3.0
 
-FoxOffice 是一款 Windows 桌面安全办公套件原型，将文档、表格、演示、文件加密、数字签名、可验证审计与常用文档工具放入多标签、多窗口界面。它不是把菜单做成截图的演示程序：核心格式转换、密码学操作、签名验证、元数据清理和外部安全组件调用均有真实实现。
+FoxOffice 是安全办公套件原型：文档、表格、演示、多标签、多窗口、数字签名、认证加密、可验证审计与跨平台命令行共用一套核心实现。
 
-## 功能
+## 工作台
 
-- 文档：TXT、Markdown、JSON、XML、HTML、DOCX 的读取与保存；DOCX 支持正文段落，不保留复杂样式。
-- 表格：CSV、XLSX 第一张工作表；编辑、增删行列由 WPF 表格控件完成；XLSX 写出为内联字符串。
-- 演示：原生 `.fodeck` JSON 格式，支持多页标题与正文编辑。
-- 工作方式：多标签、独立窗口、标签拆分、拖放打开、最近文件、模板中心、打印、自动恢复写入、深色主题设置。
-- FoxBlock：1/4/16/64/256 MiB 固定尺寸泛格式安全块；AES-256-GCM 认证加密、随机填充、迟绑定类型、4096 相对偏移对齐及 RSA-PSS 布局签名；可直接把当前编辑标签加入安全块。
-- PQSeal：X25519 + ML-KEM-768 混合密钥建立、HKDF-SHA256、AES-256-GCM 分块文件加密；图形化密钥生成、加密、解密和批量加密。
-- FoxLedger：Ed25519 签名检查点、哈希链和 Merkle 证明；图形化初始化、签名追加和验证。
-- RSA 数字签名：RSA-3072、SHA-256、RSA-PSS 分离签名与验证；私钥使用 AES-256-CBC 的加密 PKCS#8 PEM，PBES2 迭代 600,000 次。
-- 文件校验：流式 SHA-256 / SHA-512 计算和期望值比较。
-- 元数据清理：为 DOCX/XLSX/PPTX 创建副本，移除包属性和自定义属性，不覆盖原文件。
-- 格式转换：TXT ↔ DOCX、CSV ↔ XLSX。
-- 文档对比：TXT/DOCX 行级 LCS 对比；最大 400 万个动态规划单元，超限明确拒绝而不是耗尽内存。
-- 叠印统计：从纸张、红章、黑字和叠印四个 ROI 拟合 alpha 合成与光密度模型；结果明确区分“统计倾向”和“无法判断”，不作法律真伪结论。
-- 专注展示：F11 全屏置顶、Esc 退出；不实施系统级键鼠锁或隐蔽屏幕监控。
+- 文档：TXT、Markdown、JSON、XML、HTML、DOCX 正文段落；表格：CSV、XLSX 第一张工作表；演示：多页 `.fodeck`。
+- 多标签、多窗口、标签拆分、拖放打开、最近文件、模板、打印、自动恢复和深色主题。
+- 标签左右拖拽显示真实插缝与“插入第 N 页”；悬停生成固定尺寸像素化内容预览，切换或关闭后释放预览引用。
+- “窗口 → 二进制与深度观察器”同步当前标签：原始字节、结构令牌、Brotli 压缩层、64 KiB 分块 SHA-256。GUI 的“原始字节”指当前编辑序列化快照；DOCX/XLSX 分别是正文/CSV，不冒充原始 OOXML 包。CLI 的 `depth-create` 则直接读取原文件字节。
+- 十六进制视图按 2048 字节分页，不把整个文档转换为巨型字符串；GUI 同步快照上限 16 MiB。
+- 镜像、灰度、对比度、斜切投影与光栅深度仅改变观察器预览，不修改文档、安全块或签名状态。斜切投影是二维仿射效果，不冒充三维透视。
 
-详细安全原理与边界见 [FoxBlock 与叠印分析](docs/SECURITY_BLOCK.md)。
+## 安全功能
 
-## 运行
+- FoxBlock：1/4/16/64/256 MiB 固定尺寸泛格式安全块；PBKDF2-HMAC-SHA256、AES-256-GCM、随机填充、迟绑定类型、4096 相对偏移对齐和 RSA-PSS 布局签名。
+- 分层入块：把当前快照写成原始数据、结构令牌、Brotli 数据、分块哈希和 JSON 清单五个有序条目；清单绑定原始长度、SHA-256、算法和各层摘要。
+- PQSeal：X25519 + ML-KEM-768 混合密钥建立、HKDF-SHA256、AES-256-GCM 分块文件加密。
+- FoxLedger：Ed25519 签名检查点、哈希链、Merkle 包含与一致性证明。
+- RSA-3072/SHA-256/PSS 分离签名、SHA-256/512 校验、OOXML 元数据清理、TXT↔DOCX、CSV↔XLSX、行级文档对比。
+- 红章/黑字四 ROI 叠印统计，只报告模型倾向或无法判断，不作法律真伪结论。
+- F11 全屏置顶专注展示，Esc 退出；不实施系统级键鼠锁或隐蔽屏幕监控。
 
-发布包面向 64 位 Windows 10/11（Windows Server 2025 亦可），自包含 .NET 10 运行时，无需另装开发环境。
+详细边界见 [安全块与叠印分析](docs/SECURITY_BLOCK.md) 和 [深度归档格式](docs/DEPTH_ARCHIVE.md)。
 
-1. 解压整个目录，不要只复制主程序。
-2. 保持 `FoxOffice.exe` 与 `tools/pqseal.exe`、`tools/foxledger.exe` 的相对位置。
-3. 启动 `FoxOffice.exe`；可直接拖入办公文件。
+## Linux / Windows CLI
 
-`FOXOFFICE_TOOLS` 环境变量可覆盖安全组件目录。密码仅通过子进程标准输入传递，不进入命令行；参数通过 .NET `ArgumentList` 传递，不经过 shell 拼接。安全工具运行超过两分钟会被终止，标准输出/错误有大小限制。
+`FoxOffice.Cli` 使用相同 Core，不接受密码命令行参数。交互输入隐藏密码；自动化通过 `--password-stdin` 从标准输入读取。
 
-## 从源码构建
+```bash
+foxoffice block-create --output data.foxblock --bucket 4 --password-stdin file1 file2
+foxoffice block-inspect --input data.foxblock --password-stdin --json
+foxoffice block-extract --input data.foxblock --output-dir restored --password-stdin
+foxoffice depth-create --input file.bin --output depth.foxblock --bucket 64 --password-stdin
+foxoffice depth-verify --input depth.foxblock --password-stdin
+foxoffice hash --sha512 file.bin
+```
 
-需要 .NET 10 SDK。Windows 上：
+`depth-create` 单个原始文件上限 64 MiB；桶必须能同时容纳原始层和压缩层。CLI 在分配缓冲前检查条目数、对齐后容量和单文件上限，读取失败会清零临时缓冲。
+
+## 运行与构建
+
+Windows 包自包含 .NET 10，解压后运行 `FoxOffice.exe`，保留 `tools/pqseal.exe` 和 `tools/foxledger.exe`。`FOXOFFICE_TOOLS` 可覆盖组件目录。
 
 ```powershell
 dotnet restore FoxOffice.slnx
 dotnet test tests/FoxOffice.Tests/FoxOffice.Tests.csproj -c Release
-dotnet build src/FoxOffice.App/FoxOffice.App.csproj -c Release
+dotnet build FoxOffice.slnx -c Release
+dotnet publish src/FoxOffice.Cli/FoxOffice.Cli.csproj -c Release -r linux-x64 --self-contained true
 ```
 
-Linux 可交叉编译 WPF（项目启用了 `EnableWindowsTargeting`），但 WPF 界面仍需在 Windows 上运行。将已验证的 `pqseal.exe`、`foxledger.exe` 放入 `src/FoxOffice.App/tools` 后，构建系统会自动带入输出目录。
+Linux 可原生运行 Core、Tests 和 CLI，也可交叉编译 WPF；Linux GUI 尚未提供。Windows GUI 的密码经子进程标准输入传递，外部工具参数使用 `ArgumentList`，并设超时与输出限制。
 
-## 测试与已知边界
+重复集成验收：
 
-当前自动化覆盖 CSV 引号/Unicode/多行字段、非法 CSV、原子写入与备份、演示模型、DOCX/XLSX 往返、RSA 签名及篡改拒绝、禁止覆盖、哈希、元数据清理、行级对比、FoxBlock 固定尺寸/错误密码/密文篡改/布局验签/迟绑定保存、叠印模型和缺失安全组件处理。共 15 项测试通过。PQSeal 另有 Linux 全量篡改/截断/尾随/重排测试；PQSeal 与 FoxLedger 均已在 Windows Server 2025 实机完成密钥生成及原生加解密/审计验证工作流。FoxLedger 另通过 Linux 竞态测试。
+```bash
+tests/cli-roundtrip.sh
+```
 
-这是 0.2 原型，不是完整 Microsoft Office/WPS 替代品：
+```powershell
+# 仅在隔离的 Windows 交互测试会话运行
+powershell -ExecutionPolicy Bypass -File tests/gui-smoke.ps1 -AppPath C:\FoxOffice\FoxOffice.exe -OutputDir C:\FoxOfficeSmoke
+```
 
-- DOCX/XLSX 转换以文本和单元格值为主，不是高保真排版、公式或宏引擎。
-- 暂不兼容 PPTX 编辑、PDF 编辑、宏、协作云文档和插件市场。
-- 连续固定内存仅用于 FoxBlock 安全暂存和写盘；WPF/OOXML 的常规托管对象仍存在，不能声称消除全部内存分布特征或抵御进程转储。
-- 元数据清理不是取证级隐私擦除，不能承诺清除批注、修订、图片 EXIF 或嵌入对象中的全部信息。
-- RSA 签名有效仅证明文件与签名及所持公钥匹配，不等于签名者现实身份可信，也不能识别图片印章的法律真伪。
-- 当前发布未经过独立安全审计、形式化验证或合规认证；没有“绝对安全”的承诺。
-- .NET 密码字符串与 WPF PasswordBox 存在托管内存生命周期限制；高价值密钥仍建议使用硬件密钥或独立密码管理器。
+## 测试和边界
 
-## 架构
+当前 21 项核心测试通过，覆盖 CSV/OOXML、原子写入、演示、RSA、哈希、元数据、对比、FoxBlock 认证与布局验签、叠印模型，以及四层归档往返、空文件、跨块边界和逐层篡改拒绝。Linux 与 Windows 原生 CLI 均已执行建块、检查、导出、逐字节比较、深度归档验证及错误密码拒绝。Windows Server 2025 另通过参数化 UI Automation：三标签拖排、插缝、悬停像素预览、编辑同步、原始/Brotli 层切换、镜像/灰度选项和五层入块窗口。
 
-`FoxOffice.Core` 包含格式、密码学、原子文件和进程隔离逻辑；`FoxOffice.App` 只负责 WPF 界面与交互。安全工具独立进程运行，主界面不加载原生密码库。详细算法和威胁模型见随源码提供的 PQSeal、FoxLedger 项目文档。
+- DOCX/XLSX 以正文和单元格值为主；复杂排版、公式、宏、PPTX/PDF 编辑、云协作和插件市场仍未完成。
+- 连续固定内存只保护 FoxBlock 与观察快照的特定缓冲；WPF、OOXML、字符串和临时预览位图仍存在，不能抵御进程转储或声称消除全部内存特征。
+- 像素化/镜像等是临时视图，不是隐写签名、内容加密或屏幕防泄漏。关闭时释放引用，但托管 GC 与 GPU/显示副本不受固定缓冲清零保证。
+- 固定桶隐藏精确长度和条目数量，不隐藏容量档、文件存在、访问时序或备份。
+- 数字签名有效不等于现实身份可信；扫描印章统计不等于司法鉴定。
+- 尚未经过独立安全审计、形式化验证或合规认证，不承诺“绝对安全”。
 
-许可证：MIT。第三方组件遵循各自许可证。
+架构：`FoxOffice.Core` 为跨平台核心，`FoxOffice.App` 为 WPF，`FoxOffice.Cli` 为跨平台命令行。许可证 MIT，第三方组件遵循各自许可证。
