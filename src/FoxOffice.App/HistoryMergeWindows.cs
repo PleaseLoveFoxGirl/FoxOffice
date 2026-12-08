@@ -21,6 +21,17 @@ public sealed class HistoryWindow : Window
     private static void Field(Grid grid, int row, string label, Control control) { Ui.Place(grid, new TextBlock { Text = label, Margin = new Thickness(4) }, row); Ui.Place(grid, control, row, 1); }
 }
 
+public sealed class PrivacyWindow : Window
+{
+    public PrivacyWindow(string? source = null)
+    {
+        Title = "文档隐私清理"; Width = 800; Height = 400; var grid = new Grid(); grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); grid.ColumnDefinitions.Add(new ColumnDefinition()); for (int i = 0; i < 4; i++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); grid.RowDefinitions.Add(new RowDefinition()); var input = Ui.Field(grid, 0, "DOCX/XLSX/PPTX/PDF", source ?? "", true); var output = Ui.Field(grid, 1, "输出副本（不覆盖）", "", false); var report = new TextBox { Margin = new Thickness(4), IsReadOnly = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        Button inspect = new() { Content = "检查元数据", Margin = new Thickness(4) }, scrub = new() { Content = "清理到新副本", Margin = new Thickness(4) }; var buttons = new StackPanel { Orientation = Orientation.Horizontal }; buttons.Children.Add(inspect); buttons.Children.Add(scrub); Ui.Place(grid, buttons, 2, 1); Ui.Place(grid, new TextBlock { Text = "仅清理标准元数据；不识别或遮盖正文、图片中的可见敏感内容。", Margin = new Thickness(4), TextWrapping = TextWrapping.Wrap }, 3, 1); Ui.Place(grid, report, 4, 1);
+        inspect.Click += async (_, _) => await Ui.RunBusy(inspect, async () => report.Text = (await Task.Run(() => Inspect(input.Text))).ToString()); scrub.Click += async (_, _) => await Ui.RunBusy(scrub, async () => { string ext = Path.GetExtension(input.Text).ToLowerInvariant(); PrivacyReport result = await Task.Run(() => ext switch { ".docx" => PrivacyScrubber.ScrubOpenXml(input.Text, output.Text), ".xlsx" => PrivacyScrubber.ScrubSpreadsheet(input.Text, output.Text), ".pptx" => PrivacyScrubber.ScrubPresentation(input.Text, output.Text), ".pdf" => PrivacyScrubber.ScrubPdf(input.Text, output.Text), _ => throw new NotSupportedException("仅支持 DOCX/XLSX/PPTX/PDF。") }); report.Text = "已清理到新副本。\n" + result; }); Content = grid;
+        static PrivacyReport Inspect(string path) => Path.GetExtension(path).ToLowerInvariant() switch { ".docx" => PrivacyScrubber.InspectOpenXml(path), ".xlsx" => PrivacyScrubber.InspectSpreadsheet(path), ".pptx" => PrivacyScrubber.InspectPresentation(path), ".pdf" => PrivacyScrubber.InspectPdf(path), _ => throw new NotSupportedException("仅支持 DOCX/XLSX/PPTX/PDF。") };
+    }
+}
+
 public sealed class ReviewWindow : Window
 {
     public ReviewWindow(string? source = null)

@@ -72,4 +72,7 @@ python3 -c 'import sys; text=open(sys.argv[1]).read(); assert "Dear Alice" in te
 "$DOTNET_BIN" "$CLI" comment-add --input "$TMP/merged-docs/Alice.docx" --output "$TMP/reviewed.docx" --anchor Alice --author Tester --comment Reviewed
 "$DOTNET_BIN" "$CLI" comment-list --input "$TMP/reviewed.docx" > "$TMP/comments.json"
 python3 -c 'import json,sys; data=json.load(open(sys.argv[1])); assert len(data)==1 and data[0]["Text"]=="Reviewed"' "$TMP/comments.json"
+"$DOTNET_BIN" "$CLI" privacy-scrub --input "$TMP/reviewed.docx" --output "$TMP/privacy.docx" > "$TMP/privacy-report.json"
+"$DOTNET_BIN" "$CLI" comment-list --input "$TMP/privacy.docx" > "$TMP/clean-comments.json"
+python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))==[]' "$TMP/clean-comments.json"
 echo 'FoxOffice CLI integration: PASS'

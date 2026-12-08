@@ -76,6 +76,9 @@ FoxOffice 0.4.0
   foxoffice comment-list --input FILE
   foxoffice comment-add --input IN.docx --output OUT.docx --anchor TEXT --author NAME --comment TEXT [--occurrence N]
   foxoffice revisions-resolve --input IN.docx --output OUT.docx --accept true|false
+  foxoffice privacy-inspect --input FILE
+  foxoffice privacy-scrub --input IN --output OUT
+  foxoffice mail-send --host HOST --from FROM --to TO --subject TEXT [--port 587] [--security starttls|ssl|auto] [--username USER] [--body TEXT|--body-file FILE] [--attachment FILE] [--password-stdin]
 Passwords are never accepted as command-line arguments. With --password-stdin, block creation reads the block password first and optional signing-key password second.
 """);
 

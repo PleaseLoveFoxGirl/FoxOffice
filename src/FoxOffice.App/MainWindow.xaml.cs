@@ -145,6 +145,8 @@ public partial class MainWindow : Window
     private void OpenHistory(object s, RoutedEventArgs e) => new HistoryWindow(Selected?.FilePath) { Owner = this }.Show();
     private void OpenMailMerge(object s, RoutedEventArgs e) => new MailMergeWindow { Owner = this }.Show();
     private void OpenReview(object s, RoutedEventArgs e) => new ReviewWindow(Selected?.FilePath) { Owner = this }.Show();
+    private void OpenPrivacy(object s, RoutedEventArgs e) => new PrivacyWindow(Selected?.FilePath) { Owner = this }.Show();
+    private void OpenMail(object s, RoutedEventArgs e) => new MailWindow(Selected?.FilePath) { Owner = this }.Show();
     private void OpenVault(object s, RoutedEventArgs e) => new VaultWindow { Owner = this }.Show();
     private void OpenSealAnalysis(object s, RoutedEventArgs e) => new SealAnalysisWindow { Owner = this }.Show();
     private void OpenCompare(object s, RoutedEventArgs e) => new CompareWindow { Owner = this }.Show();

@@ -43,7 +43,7 @@ public static class PdfStudio
     {
         var options = new UglyToad.PdfPig.ParsingOptions { UseLenientParsing = false }; if (password is not null) options.Password = password; return UglyToad.PdfPig.PdfDocument.Open(path, options);
     }
-    private static PdfDocument OpenSharp(string path, PdfDocumentOpenMode mode, string? password) => password is null ? PdfReader.Open(path, mode) : PdfReader.Open(path, password, mode);
+    private static PdfDocument OpenSharp(string path, PdfDocumentOpenMode mode, string? password) { var document = password is null ? PdfReader.Open(path, mode) : PdfReader.Open(path, password, mode); if (document.PageCount > 4096) { document.Dispose(); throw new InvalidDataException("PDF exceeds 4096 pages."); } return document; }
     private static void ValidateInput(string path) { ArgumentException.ThrowIfNullOrWhiteSpace(path); var file = new FileInfo(path); if (!file.Exists) throw new FileNotFoundException("PDF not found.", path); if (file.Length > MaximumInputBytes) throw new InvalidDataException("PDF exceeds the 128 MiB input limit."); }
     private static void ValidateOutput(string path) { ArgumentException.ThrowIfNullOrWhiteSpace(path); string full = Path.GetFullPath(path); if (File.Exists(full)) throw new IOException("Output already exists; PDF tools never overwrite files."); Directory.CreateDirectory(Path.GetDirectoryName(full)!); }
     private static void ValidatePassword(string password) { if (Encoding.UTF8.GetByteCount(password) is < 8 or > 1024) throw new ArgumentException("PDF passwords must contain 8–1024 UTF-8 bytes."); }
