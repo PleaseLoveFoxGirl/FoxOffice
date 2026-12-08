@@ -26,5 +26,10 @@ public sealed class PdfStudioTests : IDisposable
     {
         string input = Pdf("plain.pdf", "private"), output = Path.Combine(directory, "protected.pdf"); PdfStudio.Protect(input, output, "user-password", "owner-password"); Assert.Contains("private", PdfStudio.ExtractText(output, "user-password")); Assert.ThrowsAny<Exception>(() => PdfStudio.ExtractText(output, "wrong-password")); Assert.Throws<IOException>(() => PdfStudio.Merge([input], output));
     }
+    [Fact]
+    public void WatermarkAndPageNumbersAppendWithoutRemovingContent()
+    {
+        string input = Pdf("stamp-input.pdf", "Original body"), output = Path.Combine(directory, "stamped.pdf"); PdfStamp.Apply(input, output, "CONFIDENTIAL", true, true); string text = PdfStudio.ExtractText(output); Assert.Contains("Original body", text); Assert.Contains("CONFIDENTIAL", text); Assert.Contains("1 / 1", text); Assert.Equal(1, PdfStudio.GetInfo(output).Pages); Assert.Throws<IOException>(() => PdfStamp.Apply(input, output, "X", true, false));
+    }
     public void Dispose() { try { Directory.Delete(directory, true); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
 }

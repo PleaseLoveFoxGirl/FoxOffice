@@ -64,6 +64,7 @@ FoxOffice 0.4.0
   foxoffice pdf-merge --output FILE INPUT.pdf...
   foxoffice pdf-extract|pdf-rotate --input IN.pdf --output OUT.pdf --pages 1,3-5 [--angle 90] [--password-stdin]
   foxoffice pdf-protect --input IN.pdf --output OUT.pdf --password-stdin
+  foxoffice pdf-stamp --input IN.pdf --output OUT.pdf [--text TEXT] [--page-numbers] [--no-watermark] [--password-stdin]
   foxoffice docx-read|docx-create|pptx-read|pptx-create --input FILE --output FILE
   foxoffice formula-calc --input csv|xlsx --output csv|xlsx
   foxoffice index-build --root DIR --output INDEX

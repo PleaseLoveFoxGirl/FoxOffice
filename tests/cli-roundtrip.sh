@@ -46,6 +46,9 @@ PY
 "$DOTNET_BIN" "$CLI" pdf-extract --input "$TMP/merged.pdf" --output "$TMP/page.pdf" --pages 2
 "$DOTNET_BIN" "$CLI" pdf-rotate --input "$TMP/page.pdf" --output "$TMP/rotated.pdf" --pages 1 --angle 90
 "$DOTNET_BIN" "$CLI" pdf-text --input "$TMP/merged.pdf" --output "$TMP/pdf.txt"
+"$DOTNET_BIN" "$CLI" pdf-stamp --input "$TMP/merged.pdf" --output "$TMP/stamped.pdf" --text CONFIDENTIAL --page-numbers
+"$DOTNET_BIN" "$CLI" pdf-text --input "$TMP/stamped.pdf" --output "$TMP/stamped.txt"
+python3 -c 'import sys; text=open(sys.argv[1]).read(); assert "CONFIDENTIAL" in text and "1 / 2" in text' "$TMP/stamped.txt"
 "$DOTNET_BIN" "$CLI" pdf-protect --input "$TMP/page.pdf" --output "$TMP/protected.pdf" --password-stdin <<'SECRETS'
 user-password
 owner-password

@@ -6,7 +6,7 @@ FoxOffice 是安全办公套件原型：文档、表格、演示、多标签、�
 
 - 文档：TXT、Markdown、JSON、XML、HTML、DOCX 正文段落；表格：CSV、XLSX 第一张工作表；演示：多页 `.fodeck` 与简化 PPTX 标题/正文。
 - 表格公式栏保留原公式并显示计算结果，支持引用、区域、绝对坐标、四则运算、比较、文本连接、IF 短路、SUM/AVERAGE/MIN/MAX/COUNT/ROUND/POWER/SQRT/ABS/LEN/UPPER/LOWER/CONCAT/TEXTJOIN；保存 XLSX 时回写公式而非仅写结果。
-- PDF 工作室：信息、文本提取、合并、按页抽取、90° 旋转及密码保护副本；全部输出新文件，默认拒绝覆盖。
+- PDF 工作室：信息、文本提取、合并、按页抽取、90° 旋转、斜向水印、页码及密码保护副本；全部输出新文件，默认拒绝覆盖。
 - 本地全文检索：TXT/Markdown/CSV/DOCX/XLSX/PPTX/FODECK/PDF，空格分词按 AND 匹配；索引含来源路径、时间、长度和 SHA-256，不跟随目录符号链接。
 - 文档隐私清理：DOCX/XLSX/PPTX 标准元数据、Word 批注及 PDF Info/XMP 元数据；只写新副本，不冒充正文或图片内容脱敏。
 - 邮件发送：SMTP SSL/STARTTLS、抄送密送、附件和逐收件人结果；密码不持久化、不进入命令行参数，默认强制证书校验。
@@ -81,7 +81,7 @@ powershell -ExecutionPolicy Bypass -File tests/gui-smoke.ps1 -AppPath C:\FoxOffi
 
 ## 测试和边界
 
-当前 50 项核心测试通过，覆盖 CSV/OOXML、PPTX 与公式保留、原子写入、演示、RSA、哈希、元数据、对比、FoxBlock、FoxVault 双配置/篡改/更新、公式计算与错误/循环引用、PDF 合并/抽取/旋转/加密、索引持久化与符号链接边界、历史链、邮件合并、批注锚定和修订处理、元数据/批注/PDF 隐私清理、SMTP 本机认证收发与附件、透视聚合与公式注入中和，以及四层归档往返和逐层篡改拒绝。Linux 原生 CLI 端到端脚本另验证保险库双密码、公式、PPTX、PDF、索引、历史恢复、邮件合并、批注和错误密码拒绝。0.3 的 Windows GUI 拖排、观察器与五层入块验收证据保留；0.4 新窗口尚待 Windows 交互复验。
+当前 51 项核心测试通过，覆盖 CSV/OOXML、PPTX 与公式保留、原子写入、演示、RSA、哈希、元数据、对比、FoxBlock、FoxVault 双配置/篡改/更新、公式计算与错误/循环引用、PDF 合并/抽取/旋转/加密、索引持久化与符号链接边界、历史链、邮件合并、批注锚定和修订处理、元数据/批注/PDF 隐私清理、SMTP 本机认证收发与附件、透视聚合与公式注入中和、PDF 水印与页码，以及四层归档往返和逐层篡改拒绝。Linux 原生 CLI 端到端脚本另验证保险库双密码、公式、PPTX、PDF、索引、历史恢复、邮件合并、批注和错误密码拒绝。0.3 的 Windows GUI 拖排、观察器与五层入块验收证据保留；0.4 新窗口尚待 Windows 交互复验。
 
 - DOCX/XLSX/PPTX 以正文、单元格和标题/正文为主；复杂排版、样式、图表、宏与完整 Office 高保真编辑仍未完成。PPTX/PDF 不是全功能视觉编辑器，PDF 无 OCR 和任意对象编辑。
 - FoxVault 不是 VeraCrypt 驱动器挂载或隐藏分区；双区域设计不承诺对容器存在、容量、访问时序的不可见性，也不能替代操作系统的防转储与防冷启动保护。
