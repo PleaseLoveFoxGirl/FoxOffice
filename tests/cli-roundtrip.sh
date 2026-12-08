@@ -75,4 +75,7 @@ python3 -c 'import json,sys; data=json.load(open(sys.argv[1])); assert len(data)
 "$DOTNET_BIN" "$CLI" privacy-scrub --input "$TMP/reviewed.docx" --output "$TMP/privacy.docx" > "$TMP/privacy-report.json"
 "$DOTNET_BIN" "$CLI" comment-list --input "$TMP/privacy.docx" > "$TMP/clean-comments.json"
 python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))==[]' "$TMP/clean-comments.json"
+printf 'Group,Value\nA,2\nA,3\nB,4\n' > "$TMP/pivot.csv"
+"$DOTNET_BIN" "$CLI" pivot --input "$TMP/pivot.csv" --output "$TMP/pivot-out.csv" --group Group --value Value --aggregate Sum
+python3 -c 'import sys; text=open(sys.argv[1]).read(); assert "A,5" in text and "B,4" in text' "$TMP/pivot-out.csv"
 echo 'FoxOffice CLI integration: PASS'

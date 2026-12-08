@@ -60,3 +60,9 @@ DOCX/XLSX/PPTX 直接按 ZIP/XML 标准清理 core/app/custom 属性；Word 还�
 使用 MailKit 5.0.0 / MimeKit.Core 5.0.0 实现 SMTP，支持 SSL、STARTTLS、自动协商、抄送、密送和附件。生产配置不开放明文 SMTP；`none` 仅允许显式本机回环测试。保留系统证书链与主机名校验，不设置证书忽略回调。单个附件最大 64 MiB、合计 128 MiB、最多 20 个，收件人最多 100 个。
 
 GUI 只保存主机、端口、安全模式、账号和发件人，不保存密码；CLI 只接受隐藏交互或 `--password-stdin`，没有密码命令行参数。MailKit 5 返回的接受/拒绝收件人分别展示，SMTP 接受不等于最终投递成功。
+
+## 数据透视汇总
+
+CSV/XLSX 输入支持一个分组列和一个值列，输出 CSV/XLSX。聚合包括 Count、CountDistinct、Sum、Average、Min、Max；分组按 Ordinal 排序，空值跳过，数值聚合遇到非有限数或非数值会失败而不是静默当作零。单表最多 100 万数据行、16384 列。
+
+这是确定性的分组汇总，不是 Excel 原生 PivotCache/PivotTable 对象，不提供多维拖拽、筛选器、切片器或刷新缓存。输出以 `'` 中和 `= + - @ TAB CR` 开头的文本，避免公式注入；输出文件拒绝覆盖。

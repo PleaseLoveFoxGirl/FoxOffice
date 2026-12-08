@@ -78,6 +78,7 @@ FoxOffice 0.4.0
   foxoffice revisions-resolve --input IN.docx --output OUT.docx --accept true|false
   foxoffice privacy-inspect --input FILE
   foxoffice privacy-scrub --input IN --output OUT
+  foxoffice pivot --input IN.csv|IN.xlsx --output OUT.csv|OUT.xlsx --group COLUMN --value COLUMN [--aggregate Count|CountDistinct|Sum|Average|Min|Max]
   foxoffice mail-send --host HOST --from FROM --to TO --subject TEXT [--port 587] [--security starttls|ssl|auto] [--username USER] [--body TEXT|--body-file FILE] [--attachment FILE] [--password-stdin]
 Passwords are never accepted as command-line arguments. With --password-stdin, block creation reads the block password first and optional signing-key password second.
 """);
