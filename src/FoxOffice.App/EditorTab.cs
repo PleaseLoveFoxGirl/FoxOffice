@@ -11,7 +11,8 @@ namespace FoxOffice.App;
 public enum EditorKind { Text, Spreadsheet, Presentation }
 public sealed class EditorTab : UserControl
 {
-    private TextBox? text; private DataGrid? grid; private DataTable? table;
+    private TextBox? text; private DataGrid? grid; private DataTable? table; private TextBox? formulaBox;
+    private readonly Dictionary<DataRow, Dictionary<int, string>> formulas = new(ReferenceEqualityComparer.Instance);
     private PresentationDeck? deck; private ListBox? slides; private TextBox? slideTitle, slideBody; private int previousSlide = -1;
     private bool loading;
     public EditorKind Kind { get; }
@@ -27,9 +28,9 @@ public sealed class EditorTab : UserControl
     public static EditorTab Open(string path)
     {
         string ext = Path.GetExtension(path).ToLowerInvariant();
-        var tab = new EditorTab(ext is ".csv" or ".xlsx" ? EditorKind.Spreadsheet : ext == ".fodeck" ? EditorKind.Presentation : EditorKind.Text) { FilePath = Path.GetFullPath(path) };
+        var tab = new EditorTab(ext is ".csv" or ".xlsx" ? EditorKind.Spreadsheet : ext is ".fodeck" or ".pptx" ? EditorKind.Presentation : EditorKind.Text) { FilePath = Path.GetFullPath(path) };
         List<List<string>>? sheetRows = ext == ".xlsx" ? OpenXmlDocuments.ReadSheet(path) : null;
-        string content = ext switch { ".docx" => OpenXmlDocuments.ReadWord(path), ".xlsx" => "", _ => AtomicFiles.ReadAllText(path) };
+        string content = ext switch { ".docx" => OpenXmlDocuments.ReadWord(path), ".xlsx" => "", ".pptx" => OpenXmlDocuments.ReadPresentation(path).Serialize(), _ => AtomicFiles.ReadAllText(path) };
         tab.loading = true; tab.Build(content, sheetRows); tab.loading = false; return tab;
     }
     private void Build(string? content = null, List<List<string>>? sheetRows = null)
@@ -58,9 +59,40 @@ public sealed class EditorTab : UserControl
             for (int r = 1; r < rows.Count; r++) { var values = table.NewRow(); for (int c = 0; c < count; c++) values[c] = c < rows[r].Count ? rows[r][c] : ""; table.Rows.Add(values); }
         }
         grid = new DataGrid { ItemsSource = table.DefaultView, AutoGenerateColumns = true, CanUserAddRows = true, CanUserDeleteRows = true, EnableRowVirtualization = true, EnableColumnVirtualization = true, HeadersVisibility = DataGridHeadersVisibility.All, GridLinesVisibility = DataGridGridLinesVisibility.All };
-        table.ColumnChanged += (_, _) => Dirty(); table.RowChanged += (_, _) => Dirty(); table.RowDeleted += (_, _) => Dirty(); Content = grid;
+        formulaBox = new TextBox { Margin = new Thickness(6), Padding = new Thickness(6), ToolTip = "选中单元格后可输入公式，例如 =SUM(A2:A8)；Enter 确认" }; var sheetRoot = new DockPanel(); DockPanel.SetDock(formulaBox, Dock.Top); sheetRoot.Children.Add(formulaBox); sheetRoot.Children.Add(grid); Content = sheetRoot;
+        table.ColumnChanged += (_, e) => { if (loading) return; SetFormula(e.Row, e.Column!.Ordinal, e.Row[e.Column]?.ToString() ?? ""); RecalculateSheet(); Dirty(); }; table.RowChanged += (_, _) => { if (!loading) Dirty(); }; table.RowDeleted += (_, e) => { formulas.Remove(e.Row); if (!loading) { RecalculateSheet(); Dirty(); } };
+        grid.CurrentCellChanged += (_, _) => ShowFormula(); formulaBox.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) { ApplyFormula(); e.Handled = true; } }; formulaBox.LostFocus += (_, _) => ApplyFormula();
+        foreach (DataRow row in table.Rows) for (int c = 0; c < table.Columns.Count; c++) SetFormula(row, c, row[c]?.ToString() ?? "");
+        RecalculateSheet();
     }
     private static string MakeColumnName(string value, int index) => string.IsNullOrWhiteSpace(value) ? ((char)('A' + index % 26)).ToString() + (index >= 26 ? index / 26 : "") : value.Trim();
+    private void SetFormula(DataRow row, int column, string value)
+    {
+        if (value.Length > 1 && value[0] == '=' && !value.StartsWith("==", StringComparison.Ordinal)) { if (!formulas.TryGetValue(row, out var columns)) formulas[row] = columns = []; columns[column] = value; }
+        else if (formulas.TryGetValue(row, out var columns)) { columns.Remove(column); if (columns.Count == 0) formulas.Remove(row); }
+    }
+    private void RecalculateSheet()
+    {
+        if (table is null) return; bool previous = loading; loading = true;
+        try
+        {
+            var raw = new List<IReadOnlyList<string>> { table.Columns.Cast<DataColumn>().Select(c => c.ColumnName).ToList() }; foreach (DataRow row in table.Rows) { var values = row.ItemArray.Select(v => v?.ToString() ?? "").ToArray(); if (formulas.TryGetValue(row, out var cells)) foreach (var cell in cells) if (cell.Key < values.Length) values[cell.Key] = cell.Value; raw.Add(values); }
+            var result = FormulaEngine.Recalculate(raw); for (int r = 0; r < table.Rows.Count; r++) for (int c = 0; c < table.Columns.Count; c++) { string value = result[r + 1][c]; if (table.Rows[r][c]?.ToString() != value) table.Rows[r][c] = value; }
+        }
+        finally { loading = previous; } ShowFormula();
+    }
+    private (DataRow Row, int Column)? CurrentSheetCell()
+    {
+        if (grid is null || table is null || grid.CurrentCell.Item is not DataRowView view || grid.CurrentCell.Column?.Header is not string name || !table.Columns.Contains(name)) return null; return (view.Row, table.Columns[name]!.Ordinal);
+    }
+    private void ShowFormula()
+    {
+        if (formulaBox is null || table is null) return; var cell = CurrentSheetCell(); if (cell is null) { formulaBox.Text = ""; return; } formulaBox.Text = formulas.TryGetValue(cell.Value.Row, out var cells) && cells.TryGetValue(cell.Value.Column, out string? formula) ? formula : cell.Value.Row[cell.Value.Column]?.ToString() ?? "";
+    }
+    private void ApplyFormula()
+    {
+        if (loading || formulaBox is null || table is null || CurrentSheetCell() is not { } cell) return; string value = formulaBox.Text; string current = formulas.TryGetValue(cell.Row, out var cells) && cells.TryGetValue(cell.Column, out string? formula) ? formula : cell.Row[cell.Column]?.ToString() ?? ""; if (current == value) return; cell.Row[cell.Column] = value;
+    }
     private void BuildPresentation(string? json)
     {
         deck = json is null ? new PresentationDeck() : PresentationDeck.Load(json);
@@ -88,11 +120,11 @@ public sealed class EditorTab : UserControl
     private List<IReadOnlyList<string>> GetSheetRows()
     {
         var rows = new List<IReadOnlyList<string>> { table!.Columns.Cast<DataColumn>().Select(c => c.ColumnName).ToList() };
-        rows.AddRange(table.Rows.Cast<DataRow>().Select(r => (IReadOnlyList<string>)r.ItemArray.Select(v => v?.ToString() ?? "").ToList())); return rows;
+        foreach (DataRow row in table.Rows) { var values = row.ItemArray.Select(v => v?.ToString() ?? "").ToArray(); if (formulas.TryGetValue(row, out var cells)) foreach (var cell in cells) if (cell.Key < values.Length) values[cell.Key] = cell.Value; rows.Add(values); } return rows;
     }
     public void Save(string path)
     {
-        string ext = Path.GetExtension(path).ToLowerInvariant(); if (ext == ".docx") OpenXmlDocuments.WriteWord(path, text!.Text); else if (ext == ".xlsx") OpenXmlDocuments.WriteSheet(path, GetSheetRows()); else AtomicFiles.WriteAllText(path, GetContent());
+        string ext = Path.GetExtension(path).ToLowerInvariant(); if (ext == ".docx") OpenXmlDocuments.WriteWord(path, text!.Text); else if (ext == ".xlsx") OpenXmlDocuments.WriteSheet(path, GetSheetRows()); else if (ext == ".pptx") OpenXmlDocuments.WritePresentation(path, deck!); else AtomicFiles.WriteAllText(path, GetContent());
         FilePath = Path.GetFullPath(path); IsDirty = false; DeleteRecovery(); Changed?.Invoke(this, EventArgs.Empty);
     }
     public void MarkSaved() { IsDirty = false; Changed?.Invoke(this, EventArgs.Empty); }

@@ -80,7 +80,7 @@ public partial class MainWindow : Window
     private void NewPresentation(object s, RoutedEventArgs e) => AdoptEditor(EditorTab.New(EditorKind.Presentation));
     private void OpenFiles(object s, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Multiselect = true, Filter = "办公文档|*.docx;*.xlsx;*.txt;*.md;*.csv;*.fodeck|文本与代码|*.txt;*.md;*.json;*.xml;*.html|所有文件|*.*" };
+        var dialog = new OpenFileDialog { Multiselect = true, Filter = "办公文档|*.docx;*.xlsx;*.pptx;*.txt;*.md;*.csv;*.fodeck|文本与代码|*.txt;*.md;*.json;*.xml;*.html|所有文件|*.*" };
         if (dialog.ShowDialog(this) == true) foreach (string file in dialog.FileNames) OpenPath(file);
     }
     public void OpenPath(string path)
@@ -92,7 +92,7 @@ public partial class MainWindow : Window
     {
         if (forceDialog || editor.FilePath is null)
         {
-            var dialog = new SaveFileDialog { FileName = editor.FilePath is null ? editor.Title.Replace(" *", "") : Path.GetFileName(editor.FilePath), Filter = editor.Kind == EditorKind.Spreadsheet ? "Excel 工作簿|*.xlsx|CSV 表格|*.csv" : editor.Kind == EditorKind.Presentation ? "FoxOffice 演示|*.fodeck" : "Word 文档|*.docx|Markdown|*.md|文本|*.txt|所有文件|*.*" };
+            var dialog = new SaveFileDialog { FileName = editor.FilePath is null ? editor.Title.Replace(" *", "") : Path.GetFileName(editor.FilePath), Filter = editor.Kind == EditorKind.Spreadsheet ? "Excel 工作簿|*.xlsx|CSV 表格|*.csv" : editor.Kind == EditorKind.Presentation ? "PowerPoint 演示|*.pptx|FoxOffice 演示|*.fodeck" : "Word 文档|*.docx|Markdown|*.md|文本|*.txt|所有文件|*.*" };
             if (dialog.ShowDialog(this) != true) return false; editor.Save(dialog.FileName);
         }
         else editor.Save(editor.FilePath);
@@ -140,6 +140,9 @@ public partial class MainWindow : Window
     private void OpenHashes(object s, RoutedEventArgs e) => OpenTools(1);
     private void OpenMetadata(object s, RoutedEventArgs e) => OpenTools(2);
     private void OpenConvert(object s, RoutedEventArgs e) => OpenTools(3);
+    private void OpenPdfStudio(object s, RoutedEventArgs e) => new PdfStudioWindow { Owner = this }.Show();
+    private void OpenSearch(object s, RoutedEventArgs e) => new SearchWindow { Owner = this }.Show();
+    private void OpenVault(object s, RoutedEventArgs e) => new VaultWindow { Owner = this }.Show();
     private void OpenSealAnalysis(object s, RoutedEventArgs e) => new SealAnalysisWindow { Owner = this }.Show();
     private void OpenCompare(object s, RoutedEventArgs e) => new CompareWindow { Owner = this }.Show();
     private void OpenTemplates(object s, RoutedEventArgs e) => new TemplateWindow(AdoptEditor) { Owner = this }.Show();

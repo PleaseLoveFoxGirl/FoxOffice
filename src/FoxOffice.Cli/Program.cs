@@ -5,11 +5,11 @@ using FoxOffice.Core;
 
 namespace FoxOffice.Cli;
 
-public static class Program
+public static partial class Program
 {
     public static int Main(string[] args)
     {
-        try { if (args.Length == 0 || args[0] is "help" or "--help") { Usage(); return args.Length == 0 ? 2 : 0; } if (args[0] == "--version") { Console.WriteLine("0.3.0"); return 0; } return args[0] switch { "block-create" => Create(args[1..]), "block-inspect" => Inspect(args[1..]), "block-extract" => Extract(args[1..]), "depth-create" => DepthCreate(args[1..]), "depth-verify" => DepthVerify(args[1..]), "hash" => Hash(args[1..]), _ => Unknown(args[0]) }; }
+        try { if (args.Length == 0 || args[0] is "help" or "--help") { Usage(); return args.Length == 0 ? 2 : 0; } if (args[0] == "--version") { Console.WriteLine("0.4.0"); return 0; } return args[0] switch { "block-create" => Create(args[1..]), "block-inspect" => Inspect(args[1..]), "block-extract" => Extract(args[1..]), "depth-create" => DepthCreate(args[1..]), "depth-verify" => DepthVerify(args[1..]), "hash" => Hash(args[1..]), _ => OfficeCommands(args) }; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or ArgumentException or InvalidDataException or FormatException or OverflowException or InvalidOperationException or NotSupportedException or JsonException) { Console.Error.WriteLine("error: " + ex.Message); return 1; }
     }
     private static int Create(string[] args)
@@ -51,13 +51,24 @@ public static class Program
     private static string Kind(string path) => Path.GetExtension(path).ToLowerInvariant() switch { ".docx" or ".txt" or ".md" => "word", ".xlsx" or ".csv" => "spreadsheet", ".pptx" or ".fodeck" => "presentation", ".pdf" => "pdf", _ => "binary" };
     private static int Unknown(string command) { Console.Error.WriteLine("Unknown command: " + command); Usage(); return 2; }
     private static void Usage() => Console.WriteLine("""
-FoxOffice 0.3.0
+FoxOffice 0.4.0
   foxoffice block-create --output FILE --bucket 1|4|16|64|256 [--hint KIND] [--sign PRIVATE.pem] [--password-stdin] FILE...
   foxoffice block-inspect --input FILE [--public PUBLIC.pem] [--json] [--password-stdin]
   foxoffice block-extract --input FILE --output-dir DIR [--password-stdin]
   foxoffice depth-create --input FILE --output FILE --bucket 1|4|16|64|256 [--hint KIND] [--sign PRIVATE.pem] [--password-stdin]
   foxoffice depth-verify --input FILE [--password-stdin]
   foxoffice hash [--sha512] FILE
+  foxoffice vault-create --output FILE --bucket 1|4|16 [--label TEXT] [--decoy] [--password-stdin] FILE...
+  foxoffice vault-list|vault-extract|vault-add --input FILE [--output-dir DIR] [--password-stdin] [FILE...]
+  foxoffice pdf-info|pdf-text --input FILE [--output TXT] [--password-stdin]
+  foxoffice pdf-merge --output FILE INPUT.pdf...
+  foxoffice pdf-extract|pdf-rotate --input IN.pdf --output OUT.pdf --pages 1,3-5 [--angle 90] [--password-stdin]
+  foxoffice pdf-protect --input IN.pdf --output OUT.pdf --password-stdin
+  foxoffice pptx-read|pptx-create --input FILE --output FILE
+  foxoffice formula-calc --input csv|xlsx --output csv|xlsx
+  foxoffice index-build --root DIR --output INDEX
+  foxoffice index-search --index INDEX --query TEXT [--json]
+  foxoffice search --root DIR --query TEXT [--json]
 Passwords are never accepted as command-line arguments. With --password-stdin, block creation reads the block password first and optional signing-key password second.
 """);
 

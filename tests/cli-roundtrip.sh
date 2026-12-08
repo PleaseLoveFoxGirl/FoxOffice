@@ -19,4 +19,43 @@ if printf 'wrong password\n' | "$DOTNET_BIN" "$CLI" depth-verify --input "$TMP/d
   exit 1
 fi
 python3 -c 'import json,sys; assert len(json.load(open(sys.argv[1]))["entries"]) == 1; assert json.load(open(sys.argv[2]))["valid"] is True' "$TMP/block.json" "$TMP/depth-verify.json"
+printf 'A,B,C\n2,3,=A2+B2\n4,5,=SUM(A2:B3)\n' > "$TMP/formula.csv"
+"$DOTNET_BIN" "$CLI" formula-calc --input "$TMP/formula.csv" --output "$TMP/calculated.csv"
+python3 -c 'import csv,sys; rows=list(csv.reader(open(sys.argv[1]))); assert rows[1][2]=="5" and rows[2][2]=="14"' "$TMP/calculated.csv"
+printf 'foxoffice integration password\nanother strong password\n' | "$DOTNET_BIN" "$CLI" vault-create --output "$TMP/test.foxvault" --bucket 1 --decoy --password-stdin "$TMP/source.bin"
+printf 'foxoffice integration password\n' | "$DOTNET_BIN" "$CLI" vault-list --input "$TMP/test.foxvault" --password-stdin --json > "$TMP/vault.json"
+printf 'another strong password\n' | "$DOTNET_BIN" "$CLI" vault-list --input "$TMP/test.foxvault" --password-stdin --json > "$TMP/decoy.json"
+printf 'foxoffice integration password\n' | "$DOTNET_BIN" "$CLI" vault-extract --input "$TMP/test.foxvault" --output-dir "$TMP/vault-out" --password-stdin
+cmp "$TMP/source.bin" "$TMP/vault-out/000-source.bin"
+printf '{"Version":1,"Slides":[{"Title":"CLI deck","Body":"First line\\nSecond line"}]}' > "$TMP/deck.fodeck"
+"$DOTNET_BIN" "$CLI" pptx-create --input "$TMP/deck.fodeck" --output "$TMP/deck.pptx"
+"$DOTNET_BIN" "$CLI" pptx-read --input "$TMP/deck.pptx" --output "$TMP/read.fodeck"
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["Slides"][0]["Title"]=="CLI deck" and "Second line" in d["Slides"][0]["Body"]' "$TMP/read.fodeck"
+python3 - "$TMP/a.pdf" "$TMP/b.pdf" <<'PY'
+import sys
+for path,text in zip(sys.argv[1:],('Hello CLI','Second PDF')):
+ objects=[b'<< /Type /Catalog /Pages 2 0 R >>',b'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',b'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',b'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
+ stream=f'BT /F1 12 Tf 50 750 Td ({text}) Tj ET'.encode(); objects.append(b'<< /Length '+str(len(stream)).encode()+b' >>\nstream\n'+stream+b'\nendstream')
+ data=b'%PDF-1.4\n'; offsets=[0]
+ for i,obj in enumerate(objects,1): offsets.append(len(data)); data+=f'{i} 0 obj\n'.encode()+obj+b'\nendobj\n'
+ xref=len(data); data+=f'xref\n0 {len(objects)+1}\n'.encode()+b'0000000000 65535 f \n'
+ for at in offsets[1:]: data+=f'{at:010d} 00000 n \n'.encode()
+ data+=f'trailer\n<< /Size {len(objects)+1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n'.encode(); open(path,'wb').write(data)
+PY
+"$DOTNET_BIN" "$CLI" pdf-merge --output "$TMP/merged.pdf" "$TMP/a.pdf" "$TMP/b.pdf"
+"$DOTNET_BIN" "$CLI" pdf-extract --input "$TMP/merged.pdf" --output "$TMP/page.pdf" --pages 2
+"$DOTNET_BIN" "$CLI" pdf-rotate --input "$TMP/page.pdf" --output "$TMP/rotated.pdf" --pages 1 --angle 90
+"$DOTNET_BIN" "$CLI" pdf-text --input "$TMP/merged.pdf" --output "$TMP/pdf.txt"
+"$DOTNET_BIN" "$CLI" pdf-protect --input "$TMP/page.pdf" --output "$TMP/protected.pdf" --password-stdin <<'SECRETS'
+user-password
+owner-password
+
+SECRETS
+printf 'user-password\n' | "$DOTNET_BIN" "$CLI" pdf-text --input "$TMP/protected.pdf" --password-stdin > "$TMP/protected.txt"
+python3 -c 'import sys; assert "Hello CLI" in open(sys.argv[1]).read(); assert "Second PDF" in open(sys.argv[2]).read()' "$TMP/pdf.txt" "$TMP/protected.txt"
+mkdir "$TMP/index-root"; cp "$TMP/a.pdf" "$TMP/deck.pptx" "$TMP/index-root/"; printf 'unique searchable phrase\n' > "$TMP/index-root/note.txt"
+"$DOTNET_BIN" "$CLI" index-build --root "$TMP/index-root" --output "$TMP/index.foxindex"
+"$DOTNET_BIN" "$CLI" index-search --index "$TMP/index.foxindex" --query 'unique phrase' --json > "$TMP/hits.json"
+python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))["Entries"][0]["Name"]=="source.bin"; assert json.load(open(sys.argv[2]))["Entries"]==[]; assert len(json.load(open(sys.argv[3])))==1' "$TMP/vault.json" "$TMP/decoy.json" "$TMP/hits.json"
+if printf 'wrong password\n' | "$DOTNET_BIN" "$CLI" vault-list --input "$TMP/test.foxvault" --password-stdin >/dev/null 2>&1; then echo 'wrong vault password accepted' >&2; exit 1; fi
 echo 'FoxOffice CLI integration: PASS'
