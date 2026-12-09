@@ -81,4 +81,6 @@ python3 -c 'import json,sys; assert json.load(open(sys.argv[1]))==[]' "$TMP/clea
 printf 'Group,Value\nA,2\nA,3\nB,4\n' > "$TMP/pivot.csv"
 "$DOTNET_BIN" "$CLI" pivot --input "$TMP/pivot.csv" --output "$TMP/pivot-out.csv" --group Group --value Value --aggregate Sum
 python3 -c 'import sys; text=open(sys.argv[1]).read(); assert "A,5" in text and "B,4" in text' "$TMP/pivot-out.csv"
+"$DOTNET_BIN" "$CLI" scan "$TMP/source.bin" > "$TMP/scan.json"
+python3 -c 'import hashlib,json,sys; data=open(sys.argv[1],"rb").read(); report=json.load(open(sys.argv[2])); assert report["Length"]==len(data) and report["Sha256"].lower()==hashlib.sha256(data).hexdigest()' "$TMP/source.bin" "$TMP/scan.json"
 echo 'FoxOffice CLI integration: PASS'

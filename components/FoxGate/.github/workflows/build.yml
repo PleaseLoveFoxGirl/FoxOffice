@@ -1,0 +1,26 @@
+name: build
+on: [push, pull_request]
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang llvm bpftool shellcheck
+      - run: make check && shellcheck foxgate
+        working-directory: linux
+      - uses: actions/upload-artifact@v4
+        with:
+          name: foxgate-bpf
+          path: linux/foxgate.bpf.o
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: |
+          $errors = $null
+          [void][Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'windows/FoxGate.ps1'), [ref]$null, [ref]$errors)
+          if ($errors.Count) { $errors | Out-String | Write-Error }
+          $status = & 'windows/FoxGate.ps1' -Action Status -Program (Join-Path $PSHOME 'pwsh.exe')
+          if ($status.Isolated) { throw 'Unexpected pre-existing FoxGate rule on CI runner.' }
+          & 'windows/FoxGate.ps1' -Action Install -Program (Join-Path $PSHOME 'pwsh.exe') -WhatIf

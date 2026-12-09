@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+OBJECT=${FOXGATE_OBJECT:-/usr/local/lib/foxgate/foxgate.bpf.o}
+CGROUP=${FOXGATE_CGROUP:-/sys/fs/cgroup/foxoffice}
+PIN=${FOXGATE_PIN:-/sys/fs/bpf/foxoffice}
+action=${1:-status}
+need_root() { [[ ${EUID} -eq 0 ]] || { echo 'FoxGate install/remove/run requires root.' >&2; exit 1; }; }
+need_tools() { command -v bpftool >/dev/null || { echo 'bpftool is required.' >&2; exit 1; }; }
+attached() { bpftool cgroup show "$CGROUP" 2>/dev/null | grep -q "$1"; }
+case "$action" in
+  install)
+    need_root; need_tools; [[ -r $OBJECT ]] || { echo "Missing BPF object: $OBJECT" >&2; exit 1; }
+    [[ -d /sys/fs/cgroup/cgroup.procs || -f /sys/fs/cgroup/cgroup.procs ]] || { echo 'A mounted unified cgroup v2 hierarchy is required.' >&2; exit 1; }
+    mountpoint -q /sys/fs/bpf || mount -t bpf bpf /sys/fs/bpf
+    mkdir -p "$CGROUP" "$PIN"
+    [[ -e $PIN/foxgate_egress ]] || bpftool prog loadall "$OBJECT" "$PIN"
+    [[ -e $PIN/foxgate_egress && -e $PIN/foxgate_ingress ]] || { echo 'Expected BPF programs were not pinned.' >&2; exit 1; }
+    attached foxgate_egress || bpftool cgroup attach "$CGROUP" egress pinned "$PIN/foxgate_egress"
+    attached foxgate_ingress || bpftool cgroup attach "$CGROUP" ingress pinned "$PIN/foxgate_ingress"
+    attached foxgate_egress && attached foxgate_ingress
+    ;;
+  status)
+    need_tools
+    [[ -d $CGROUP ]] || { echo 'not-installed'; exit 0; }
+    bpftool cgroup show "$CGROUP"
+    ;;
+  run)
+    need_root; [[ $# -ge 2 ]] || { echo 'Usage: foxgate run COMMAND [ARG...]' >&2; exit 2; }; shift; attached foxgate_egress && attached foxgate_ingress || { echo 'FoxGate is not fully attached.' >&2; exit 1; }
+    printf '%s\n' "$$" > "$CGROUP/cgroup.procs"
+    user=${SUDO_USER:-root}
+    if [[ $user == root ]]; then exec "$@"; else exec runuser -u "$user" -- "$@"; fi
+    ;;
+  remove)
+    need_root; need_tools
+    if [[ -s $CGROUP/cgroup.procs ]]; then echo 'Refusing to remove isolation while processes remain in the cgroup.' >&2; exit 1; fi
+    attached foxgate_egress && bpftool cgroup detach "$CGROUP" egress pinned "$PIN/foxgate_egress"
+    attached foxgate_ingress && bpftool cgroup detach "$CGROUP" ingress pinned "$PIN/foxgate_ingress"
+    rm -f "$PIN/foxgate_egress" "$PIN/foxgate_ingress"
+    rmdir "$PIN" "$CGROUP" 2>/dev/null || true
+    ;;
+  *) echo 'Usage: foxgate install|status|run|remove' >&2; exit 2 ;;
+esac

@@ -1,0 +1,14 @@
+[Unit]
+Description=FoxGate cgroup network isolation
+DefaultDependencies=no
+After=local-fs.target
+Before=basic.target network.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/foxgate install
+ExecStop=/usr/local/sbin/foxgate remove
+
+[Install]
+WantedBy=sysinit.target
