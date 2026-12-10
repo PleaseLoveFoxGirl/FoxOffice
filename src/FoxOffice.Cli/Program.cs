@@ -9,7 +9,7 @@ public static partial class Program
 {
     public static int Main(string[] args)
     {
-        try { if (args.Length == 0 || args[0] is "help" or "--help") { Usage(); return args.Length == 0 ? 2 : 0; } if (args[0] == "--version") { Console.WriteLine("0.5.0"); return 0; } return args[0] switch { "block-create" => Create(args[1..]), "block-inspect" => Inspect(args[1..]), "block-extract" => Extract(args[1..]), "depth-create" => DepthCreate(args[1..]), "depth-verify" => DepthVerify(args[1..]), "hash" => Hash(args[1..]), "scan" => Scan(args[1..]).GetAwaiter().GetResult(), _ => OfficeCommands(args) }; }
+        try { if (args.Length == 0 || args[0] is "help" or "--help") { Usage(); return args.Length == 0 ? 2 : 0; } if (args[0] == "--version") { Console.WriteLine("0.6.0"); return 0; } return args[0] switch { "block-create" => Create(args[1..]), "block-inspect" => Inspect(args[1..]), "block-extract" => Extract(args[1..]), "depth-create" => DepthCreate(args[1..]), "depth-verify" => DepthVerify(args[1..]), "hash" => Hash(args[1..]), "scan" => Scan(args[1..]).GetAwaiter().GetResult(), "scan-xyz" => ScanXyz(args[1..]).GetAwaiter().GetResult(), "encrypt" => EncryptCommand(args[1..]).GetAwaiter().GetResult(), "decrypt" => DecryptCommand(args[1..]).GetAwaiter().GetResult(), "random" => RandomCommand(args[1..]), "uuid" => UuidCommand(args[1..]), "password" => PasswordCommand(args[1..]), "key-generate" => KeyGenerate(args[1..]), "sign" => SignCommand(args[1..]), "verify" => VerifyCommand(args[1..]), _ => OfficeCommands(args) }; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or ArgumentException or InvalidDataException or FormatException or OverflowException or InvalidOperationException or NotSupportedException or JsonException) { Console.Error.WriteLine("error: " + ex.Message); return 1; }
     }
     private static int Create(string[] args)
@@ -55,7 +55,7 @@ public static partial class Program
     private static string Kind(string path) => Path.GetExtension(path).ToLowerInvariant() switch { ".docx" or ".txt" or ".md" => "word", ".xlsx" or ".csv" => "spreadsheet", ".pptx" or ".fodeck" => "presentation", ".pdf" => "pdf", _ => "binary" };
     private static int Unknown(string command) { Console.Error.WriteLine("Unknown command: " + command); Usage(); return 2; }
     private static void Usage() => Console.WriteLine("""
-FoxOffice 0.5.0
+FoxOffice 0.6.0
   foxoffice block-create --output FILE --bucket 1|4|16|64|256 [--hint KIND] [--sign PRIVATE.pem] [--password-stdin] FILE...
   foxoffice block-inspect --input FILE [--public PUBLIC.pem] [--json] [--password-stdin]
   foxoffice block-extract --input FILE --output-dir DIR [--password-stdin]
@@ -63,6 +63,14 @@ FoxOffice 0.5.0
   foxoffice depth-verify --input FILE [--password-stdin]
   foxoffice hash [--sha512] FILE
   foxoffice scan FILE
+  foxoffice scan-xyz [--clamav] FILE
+  foxoffice encrypt|decrypt --input FILE --output FILE [--chunk BYTES] [--password-stdin]
+  foxoffice random [--bytes 32] [--encoding hex|base32|base64|base64url|base128]
+  foxoffice uuid
+  foxoffice password [--length 20] [--profile readable|ascii|digits]
+  foxoffice key-generate --output-prefix PREFIX --algorithm rsa3072|ecdsa-p256|ecdsa-p384|ed25519|twofish256 [--password-stdin]
+  foxoffice sign --input FILE --private-key FILE --output SIG [--password-stdin]
+  foxoffice verify --input FILE --public-key PUBLIC.pem --signature SIG --algorithm rsa3072|ecdsa-p256|ecdsa-p384|ed25519
   foxoffice vault-create --output FILE --bucket 1|4|16 [--label TEXT] [--decoy] [--password-stdin] FILE...
   foxoffice vault-list|vault-extract|vault-add --input FILE [--output-dir DIR] [--password-stdin] [FILE...]
   foxoffice pdf-info|pdf-text --input FILE [--output TXT] [--password-stdin]

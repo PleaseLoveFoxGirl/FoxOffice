@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors><EnableWindowsTargeting>true</EnableWindowsTargeting>
     <ApplicationIcon></ApplicationIcon>
-    <Version>0.5.0</Version><AssemblyName>FoxOffice</AssemblyName><InvariantGlobalization>false</InvariantGlobalization>
+    <Version>0.6.0</Version><AssemblyName>FoxOffice</AssemblyName><InvariantGlobalization>false</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup><ProjectReference Include="../FoxOffice.Core/FoxOffice.Core.csproj" /></ItemGroup>
   <ItemGroup><Content Include="tools/*.exe" Condition="Exists('tools')"><Link>tools/%(Filename)%(Extension)</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory><CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory></Content></ItemGroup>

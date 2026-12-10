@@ -27,9 +27,13 @@ public sealed class MainWindow : Window
             new("office", "文档与表格", "文档 · 表格 · 演示", () => new OfficePage()),
             new("pdf", "PDF 工作室", "合并 · 抽页 · 保护", () => new PdfPage()),
             new("containers", "加密容器", "FoxBlock · FoxVault", () => new ContainersPage()),
+            new("veracryfox", "VeraCryFox", "Lifox 引擎 · 研究加密卷", () => new VeraCryFoxPage()),
+            new("stream", "流式加解密", "FOXENC2 · 分块认证", () => new StreamCipherPage()),
+            new("random", "随机与密钥", "硬件混合 · 编码 · 公私钥", () => new RandomPage()),
+            new("fonts", "系统字体", "全量只读目录 · 预览", () => new FontsPage()),
             new("pqseal", "PQSeal", "混合后量子封装", () => new PqSealPage()),
-            new("signatures", "签名与校验", "RSA-PSS · SHA-2", () => new SignaturePage()),
-            new("inspector", "二进制检查", "摘要 · 熵 · 文件头", () => new InspectorPage()),
+            new("signatures", "签名与校验", "RSA · ECC · Ed25519 · 信任链", () => new SignaturePage()),
+            new("inspector", "二进制 XYZ", "字节 · 文档层 · 来源与 AV", () => new InspectorPage()),
             new("ledger", "审计账本", "签名检查点 · 证明", () => new LedgerPage()),
             new("maintenance", "隐私与历史", "本地清理 · 快照", () => new MaintenancePage()),
             new("gate", "网络边界", "FoxGate 安全入口", () => new GatePage())
@@ -65,6 +69,7 @@ public sealed class MainWindow : Window
                 Background = Brushes.Transparent, BorderThickness = new Thickness(0),
                 Foreground = Brushes.White, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand)
             };
+            button.SetValue(Avalonia.Automation.AutomationProperties.NameProperty, entry.Title);
             string id = entry.Id;
             button.Click += (_, _) => Navigate(id);
             buttons.Add(id, button);
@@ -78,7 +83,7 @@ public sealed class MainWindow : Window
         var scroll = new ScrollViewer { Content = navigation, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         Grid.SetRow(scroll, 1); sidebar.Children.Add(scroll);
         var footer = new StackPanel { Margin = new Thickness(24, 15), Spacing = 4 };
-        footer.Children.Add(new TextBlock { Text = "0.5.0  /  LOCAL WORKSPACE", FontSize = 10, Foreground = Ui.Accent });
+        footer.Children.Add(new TextBlock { Text = "0.6.0  /  LOCAL WORKSPACE", FontSize = 10, Foreground = Ui.Accent });
         footer.Children.Add(new TextBlock { Text = "默认不覆盖输出 · 不持久化密码", FontSize = 11, Foreground = new SolidColorBrush(Color.Parse("#A9B7C6")), TextWrapping = TextWrapping.Wrap });
         Grid.SetRow(footer, 2); sidebar.Children.Add(footer);
         var root = new Grid { ColumnDefinitions = new ColumnDefinitions("250,*") };

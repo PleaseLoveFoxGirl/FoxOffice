@@ -5,6 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Layout;
+using Avalonia.Media;
 using FoxOffice.Core;
 
 namespace FoxSuite.App;
@@ -29,7 +30,7 @@ public sealed class OfficePage : WorkspacePage
         Grid.SetRow(tabs, 1);
         tabs.Margin = new Thickness(0, 12, 0, 0);
         body.Children.Add(tabs);
-        InitializePage("文档与表格", "DOCX 正文、XLSX／CSV 第一张工作表、PPTX／FODECK 标题与正文。复杂样式、图表、宏与高保真排版不承诺保留。", body);
+        InitializePage("文档与表格", "DOCX／DOTX 正文、DOC／DOT 经 LibreOffice 转换、XLSX／CSV 第一张工作表、PPTX／FODECK 标题与正文；支持全量系统字体。复杂样式、图表、宏与高保真排版不承诺保留。", body);
         AddEditor(new TextDocumentEditor(null, "欢迎使用 FoxSuite。\n\n这里编辑的是真实文档内容；使用“保存副本”写出 TXT 或 DOCX。"));
     }
 
@@ -42,7 +43,7 @@ public sealed class OfficePage : WorkspacePage
 
     private async Task Open()
     {
-        string? path = await PickFile("打开办公文档", "*.txt", "*.md", "*.json", "*.xml", "*.html", "*.csv", "*.docx", "*.xlsx", "*.pptx", "*.fodeck");
+        string? path = await PickFile("打开办公文档", "*.txt", "*.md", "*.json", "*.xml", "*.html", "*.csv", "*.doc", "*.dot", "*.docx", "*.dotx", "*.xlsx", "*.pptx", "*.fodeck");
         if (path is null) return;
         await Execute("正在读取文档…", async token =>
         {
@@ -53,7 +54,7 @@ public sealed class OfficePage : WorkspacePage
                 string extension = Path.GetExtension(path).ToLowerInvariant();
                 LoadedDocument result = extension switch
                 {
-                    ".docx" => new(path, OpenXmlDocuments.ReadWord(path)),
+                    ".doc" or ".dot" or ".docx" or ".dotx" => new(path, OpenXmlDocuments.ReadWord(path)),
                     ".xlsx" => new(path, OpenXmlDocuments.ReadSheet(path)),
                     ".csv" => new(path, Csv.Parse(AtomicFiles.ReadAllText(path, 64 * 1024 * 1024)).Select(x => x.ToList()).ToList()),
                     ".pptx" => new(path, OpenXmlDocuments.ReadPresentation(path)),
@@ -142,19 +143,28 @@ public interface IDocumentEditor
 public sealed class TextDocumentEditor : IDocumentEditor
 {
     private readonly TextBox editor;
+    private readonly ComboBox fontSelector = new() { MinWidth = 240 };
     public TextDocumentEditor(string? path, string text)
     {
         SourcePath = path;
         DisplayName = path is null ? "未命名文档" : Path.GetFileNameWithoutExtension(path);
-        DefaultExtension = string.Equals(Path.GetExtension(path), ".docx", StringComparison.OrdinalIgnoreCase) ? "docx" : "txt";
+        string extension = Path.GetExtension(path)?.ToLowerInvariant() ?? "";
+        DefaultExtension = extension is ".doc" or ".dot" or ".docx" or ".dotx" ? extension[1..] : "txt";
         editor = new TextBox
         {
             Text = text, AcceptsReturn = true, AcceptsTab = true, TextWrapping = Avalonia.Media.TextWrapping.Wrap,
             FontFamily = new Avalonia.Media.FontFamily("Inter, Noto Sans CJK SC, sans-serif"), FontSize = 14,
             MinHeight = 450, VerticalContentAlignment = VerticalAlignment.Top
         };
+        foreach (string name in FontManager.Current.SystemFonts.Select(x => x.Name).OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase)) fontSelector.Items.Add(name);
+        fontSelector.SelectedItem = fontSelector.Items.OfType<string>().FirstOrDefault(x => x.Equals("Inter", StringComparison.OrdinalIgnoreCase));
+        fontSelector.SelectionChanged += (_, _) =>
+        {
+            if (fontSelector.SelectedItem is string name) { editor.FontFamily = new FontFamily(name); IsDirty = true; }
+        };
         editor.TextChanged += (_, _) => IsDirty = true;
-        View = new ScrollViewer { Content = editor, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        View = new StackPanel { Spacing = 8, Children = { Ui.Fields(fontSelector), new ScrollViewer { Content = editor, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } } };
+        IsDirty = false;
     }
     public string? SourcePath { get; }
     public string DisplayName { get; }
@@ -164,9 +174,10 @@ public sealed class TextDocumentEditor : IDocumentEditor
     public Action<string> PrepareSave()
     {
         string text = editor.Text ?? "";
+        string? font = fontSelector.SelectedItem as string;
         return output =>
         {
-            if (Path.GetExtension(output).Equals(".docx", StringComparison.OrdinalIgnoreCase)) OpenXmlDocuments.WriteWord(output, text, false);
+            if (Path.GetExtension(output).ToLowerInvariant() is ".doc" or ".dot" or ".docx" or ".dotx") OpenXmlDocuments.WriteWord(output, text, false, font);
             else AtomicFiles.WriteAllText(output, text, false, false);
         };
     }
@@ -299,6 +310,7 @@ public sealed class PresentationDocumentEditor : IDocumentEditor
     private readonly ListBox list = new() { MinWidth = 230 };
     private readonly TextBox title = Ui.Field("幻灯片标题");
     private readonly TextBox body = new() { AcceptsReturn = true, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MinHeight = 320, Watermark = "正文" };
+    private readonly ComboBox fontSelector = new() { MinWidth = 240 };
     private int selected = -1;
     private bool updating;
 
@@ -312,7 +324,10 @@ public sealed class PresentationDocumentEditor : IDocumentEditor
         list.SelectionChanged += (_, _) => Select(list.SelectedIndex);
         title.TextChanged += (_, _) => Edit();
         body.TextChanged += (_, _) => Edit();
-        var edit = new StackPanel { Spacing = 10, Children = { title, body } };
+        foreach (string name in FontManager.Current.SystemFonts.Select(x => x.Name).OrderBy(x => x, StringComparer.CurrentCultureIgnoreCase)) fontSelector.Items.Add(name);
+        fontSelector.SelectedItem = fontSelector.Items.OfType<string>().FirstOrDefault(x => x.Equals("Inter", StringComparison.OrdinalIgnoreCase));
+        fontSelector.SelectionChanged += (_, _) => { if (!updating) IsDirty = true; };
+        var edit = new StackPanel { Spacing = 10, Children = { Ui.Fields(fontSelector), title, body } };
         var slides = new StackPanel
         {
             Spacing = 8,
@@ -368,9 +383,10 @@ public sealed class PresentationDocumentEditor : IDocumentEditor
     public Action<string> PrepareSave()
     {
         string serialized = deck.Serialize();
+        string? font = fontSelector.SelectedItem as string;
         return output =>
         {
-            if (Path.GetExtension(output).Equals(".pptx", StringComparison.OrdinalIgnoreCase)) OpenXmlDocuments.WritePresentation(output, PresentationDeck.Load(serialized), false);
+            if (Path.GetExtension(output).Equals(".pptx", StringComparison.OrdinalIgnoreCase)) OpenXmlDocuments.WritePresentation(output, PresentationDeck.Load(serialized), false, font);
             else AtomicFiles.WriteAllText(output, serialized, false, false);
         };
     }

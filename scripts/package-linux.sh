@@ -5,7 +5,7 @@ ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 DOTNET_BIN=${DOTNET_BIN:-dotnet}
 GO_BIN=${GO_BIN:-go}
 RID=${RID:-linux-x64}
-VERSION=0.5.0
+VERSION=0.6.0
 OUTPUT=${1:-"$ROOT/artifacts/FoxSuite-$VERSION-$RID"}
 ARCHIVE=${ARCHIVE:-1}
 
@@ -28,6 +28,7 @@ PQSEAL_BIN=${PQSEAL_BIN:-"$ROOT/components/PQSeal/build/pqseal"}
 }
 command -v "$DOTNET_BIN" >/dev/null
 command -v "$GO_BIN" >/dev/null
+bash "$ROOT/scripts/build-native.sh"
 
 mkdir -p -- "$OUTPUT/tools" "$OUTPUT/cli"
 "$DOTNET_BIN" publish "$ROOT/src/FoxSuite.App/FoxSuite.App.csproj" \
@@ -38,6 +39,9 @@ mkdir -p -- "$OUTPUT/tools" "$OUTPUT/cli"
   -p:DebugType=None -p:DebugSymbols=false
 
 install -m 0755 -- "$PQSEAL_BIN" "$OUTPUT/tools/pqseal"
+install -m 0755 -- "$ROOT/tools/liblifox.so" "$ROOT/tools/libfoxentropy.so" "$OUTPUT/tools/"
+mkdir -p -- "$OUTPUT/cli/tools"
+install -m 0755 -- "$ROOT/tools/liblifox.so" "$ROOT/tools/libfoxentropy.so" "$OUTPUT/cli/tools/"
 (
   cd "$ROOT/components/FoxLedger"
   CGO_ENABLED=0 "$GO_BIN" build -buildvcs=false -trimpath -ldflags='-s -w' \

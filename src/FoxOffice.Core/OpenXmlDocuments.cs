@@ -11,12 +11,30 @@ public static class OpenXmlDocuments
 {
     public static string ReadWord(string path)
     {
-        using var document = WordprocessingDocument.Open(path, false); var body = document.MainDocumentPart?.Document?.Body ?? throw new InvalidDataException("DOCX 缺少正文。");
+        string extension = Path.GetExtension(path).ToLowerInvariant();
+        if (extension is ".doc" or ".dot") return LegacyOfficeConverter.ReadLegacyWord(path);
+        if (extension is not (".docx" or ".dotx")) throw new NotSupportedException("Word reading supports DOC/DOT through LibreOffice and native DOCX/DOTX.");
+        using var document = WordprocessingDocument.Open(path, false); var body = document.MainDocumentPart?.Document?.Body ?? throw new InvalidDataException("DOCX/DOTX 缺少正文。");
         return string.Join(Environment.NewLine, body.Descendants<Paragraph>().Select(p => p.InnerText));
     }
-    public static void WriteWord(string path, string text, bool overwrite = true)
+    public static void WriteWord(string path, string text, bool overwrite = true, string? fontFamily = null)
     {
-        string temporary = path + ".tmp." + Guid.NewGuid().ToString("N"); try { using (var document = WordprocessingDocument.Create(temporary, WordprocessingDocumentType.Document)) { var main = document.AddMainDocumentPart(); main.Document = new Document(new Body(text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').Select(line => new Paragraph(new Run(new Text(line) { Space = SpaceProcessingModeValues.Preserve }))))); main.Document.Save(); } Commit(temporary, path, overwrite); } finally { TryDelete(temporary); }
+        string extension = Path.GetExtension(path).ToLowerInvariant();
+        if (extension is ".doc" or ".dot") { LegacyOfficeConverter.WriteLegacyWord(path, text, fontFamily, overwrite); return; }
+        if (extension is not (".docx" or ".dotx")) throw new NotSupportedException("Word output must be DOC, DOT, DOCX or DOTX.");
+        ValidateFontFamily(ref fontFamily);
+        string temporary = path + ".tmp." + Guid.NewGuid().ToString("N");
+        try
+        {
+            using (var document = WordprocessingDocument.Create(temporary, extension == ".dotx" ? WordprocessingDocumentType.Template : WordprocessingDocumentType.Document))
+            {
+                var main = document.AddMainDocumentPart();
+                main.Document = new Document(new Body(text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n').Select(line => new Paragraph(CreateWordRun(line, fontFamily)))));
+                main.Document.Save();
+            }
+            Commit(temporary, path, overwrite);
+        }
+        finally { TryDelete(temporary); }
     }
     public static List<List<string>> ReadSheet(string path)
     {
@@ -37,9 +55,9 @@ public static class OpenXmlDocuments
         }
         if (deck.Slides.Count == 0) deck.Slides.Add(new Slide()); return deck;
     }
-    public static void WritePresentation(string path, PresentationDeck deck, bool overwrite = true)
+    public static void WritePresentation(string path, PresentationDeck deck, bool overwrite = true, string? fontFamily = null)
     {
-        ArgumentNullException.ThrowIfNull(deck); if (deck.Slides.Count is 0 or > 4096) throw new ArgumentException("PPTX must contain 1–4096 slides."); string temporary = path + ".tmp." + Guid.NewGuid().ToString("N");
+        ArgumentNullException.ThrowIfNull(deck); if (deck.Slides.Count is 0 or > 4096) throw new ArgumentException("PPTX must contain 1–4096 slides."); ValidateFontFamily(ref fontFamily); string temporary = path + ".tmp." + Guid.NewGuid().ToString("N");
         try
         {
             using (var document = PresentationDocument.Create(temporary, PresentationDocumentType.Presentation))
@@ -50,7 +68,7 @@ public static class OpenXmlDocuments
                 var masterIds = presentation.Presentation.AppendChild(new P.SlideMasterIdList()); masterIds.Append(new P.SlideMasterId { Id = 2147483648U, RelationshipId = presentation.GetIdOfPart(master) }); var slideIds = presentation.Presentation.AppendChild(new P.SlideIdList()); uint id = 256;
                 foreach (var item in deck.Slides)
                 {
-                    var slidePart = presentation.AddNewPart<SlidePart>(); slidePart.AddPart(layout); var tree = EmptyTree(); uint shapeId = 2; tree.Append(TextShape(shapeId++, item.Title, 685800, 457200, 10858500, 914400, 3200, true)); tree.Append(TextShape(shapeId++, item.Body, 685800, 1828800, 10858500, 4114800, 1800, false)); slidePart.Slide = new P.Slide(new P.CommonSlideData(tree), new P.ColorMapOverride(new A.MasterColorMapping())); slidePart.Slide.Save(); slideIds.Append(new P.SlideId { Id = id++, RelationshipId = presentation.GetIdOfPart(slidePart) });
+                    var slidePart = presentation.AddNewPart<SlidePart>(); slidePart.AddPart(layout); var tree = EmptyTree(); uint shapeId = 2; tree.Append(TextShape(shapeId++, item.Title, 685800, 457200, 10858500, 914400, 3200, true, fontFamily)); tree.Append(TextShape(shapeId++, item.Body, 685800, 1828800, 10858500, 4114800, 1800, false, fontFamily)); slidePart.Slide = new P.Slide(new P.CommonSlideData(tree), new P.ColorMapOverride(new A.MasterColorMapping())); slidePart.Slide.Save(); slideIds.Append(new P.SlideId { Id = id++, RelationshipId = presentation.GetIdOfPart(slidePart) });
                 }
                 presentation.Presentation.Append(new P.SlideSize { Cx = 12192000, Cy = 6858000, Type = P.SlideSizeValues.Screen16x9 }, new P.NotesSize { Cx = 6858000, Cy = 9144000 }); presentation.Presentation.Save();
             }
@@ -59,11 +77,27 @@ public static class OpenXmlDocuments
         finally { TryDelete(temporary); }
     }
     private static P.ShapeTree EmptyTree() => new(new P.NonVisualGroupShapeProperties(new P.NonVisualDrawingProperties { Id = 1, Name = "" }, new P.NonVisualGroupShapeDrawingProperties(), new P.ApplicationNonVisualDrawingProperties()), new P.GroupShapeProperties(new A.TransformGroup(new A.Offset { X = 0, Y = 0 }, new A.Extents { Cx = 0, Cy = 0 }, new A.ChildOffset { X = 0, Y = 0 }, new A.ChildExtents { Cx = 0, Cy = 0 })));
-    private static P.Shape TextShape(uint id, string text, long x, long y, long cx, long cy, int fontSize, bool title)
+    private static P.Shape TextShape(uint id, string text, long x, long y, long cx, long cy, int fontSize, bool title, string? fontFamily)
     {
         var body = new P.TextBody(new A.BodyProperties { Wrap = A.TextWrappingValues.Square }, new A.ListStyle()); string normalized = (text ?? "").Replace("\r\n", "\n", StringComparison.Ordinal);
-        foreach (string line in normalized.Split('\n')) body.Append(new A.Paragraph(new A.Run(new A.RunProperties { Language = "zh-CN", FontSize = fontSize, Bold = title, Dirty = false }, new A.Text(line)), new A.EndParagraphRunProperties { Language = "zh-CN", FontSize = fontSize }));
+        foreach (string line in normalized.Split('\n'))
+        {
+            var properties = new A.RunProperties { Language = "zh-CN", FontSize = fontSize, Bold = title, Dirty = false };
+            if (fontFamily is not null) properties.Append(new A.LatinFont { Typeface = fontFamily }, new A.EastAsianFont { Typeface = fontFamily });
+            body.Append(new A.Paragraph(new A.Run(properties, new A.Text(line)), new A.EndParagraphRunProperties { Language = "zh-CN", FontSize = fontSize }));
+        }
         return new P.Shape(new P.NonVisualShapeProperties(new P.NonVisualDrawingProperties { Id = id, Name = title ? "Title" : "Body" }, new P.NonVisualShapeDrawingProperties(new A.ShapeLocks { NoGrouping = true }), new P.ApplicationNonVisualDrawingProperties()), new P.ShapeProperties(new A.Transform2D(new A.Offset { X = x, Y = y }, new A.Extents { Cx = cx, Cy = cy }), new A.PresetGeometry(new A.AdjustValueList()) { Preset = A.ShapeTypeValues.Rectangle }, new A.NoFill()), body);
+    }
+    private static Run CreateWordRun(string line, string? fontFamily)
+    {
+        var run = new Run(new Text(line) { Space = SpaceProcessingModeValues.Preserve });
+        if (fontFamily is not null) run.RunProperties = new RunProperties(new RunFonts { Ascii = fontFamily, HighAnsi = fontFamily, EastAsia = fontFamily, ComplexScript = fontFamily });
+        return run;
+    }
+    private static void ValidateFontFamily(ref string? fontFamily)
+    {
+        fontFamily = string.IsNullOrWhiteSpace(fontFamily) ? null : fontFamily.Trim();
+        if (fontFamily is { Length: > 256 } || fontFamily?.Any(char.IsControl) == true) throw new ArgumentException("Invalid font family name.");
     }
     private static int ColumnIndex(string? reference)
     {

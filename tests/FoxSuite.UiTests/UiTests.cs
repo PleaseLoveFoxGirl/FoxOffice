@@ -23,7 +23,8 @@ public sealed class UiTests
         Control[] pages =
         [
             new DashboardPage(_ => { }), new OfficePage(), new PdfPage(), new ContainersPage(),
-            new PqSealPage(), new SignaturePage(), new InspectorPage(), new LedgerPage(),
+            new PqSealPage(), new SignaturePage(), new InspectorPage(), new VeraCryFoxPage(),
+            new StreamCipherPage(), new RandomPage(), new FontsPage(), new LedgerPage(),
             new MaintenancePage(), new GatePage()
         ];
         var window = new Window { Width = 1200, Height = 800 };

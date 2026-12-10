@@ -1,11 +1,13 @@
 # 第三方组件
 
-FoxSuite 0.5.0 使用下列主要组件；传递依赖以其上游包清单为准。版本号描述本项目构建输入，不表示上游审计或背书 FoxSuite。
+FoxSuite 0.6.0 使用下列主要组件；传递依赖以其上游包清单为准。版本号描述本项目构建输入，不表示上游审计或背书 FoxSuite。
 
 - .NET 10 与 WPF：MIT，https://github.com/dotnet/runtime
 - Avalonia 11.3.23、Avalonia.Controls.DataGrid 11.3.13：MIT，https://github.com/AvaloniaUI/Avalonia
 - Inter 字体：SIL Open Font License 1.1，https://github.com/rsms/inter
 - Open XML SDK 3.3.0：MIT，https://github.com/dotnet/Open-XML-SDK
+- NSec.Cryptography 26.4.0：MIT，https://github.com/ektrah/nsec
+- VeraCryFox Lifox，上游提交 `2c4902a2e7161652d46e7e2c9778eef066a0857a`：GPL-2.0-only，https://github.com/PleaseLoveFoxGirl/VeraCryFox 。源码保留于 `components/VeraCryFox/`，许可证见 `licenses/VeraCryFox-LICENSE.txt`。
 - PDFsharp 6.2.4：MIT，https://github.com/empira/PDFsharp
 - UglyToad.PdfPig 1.7.0-custom-5：Apache-2.0，https://github.com/UglyToad/PdfPig
 - MailKit 5.0.0：MIT，https://github.com/jstedfast/MailKit

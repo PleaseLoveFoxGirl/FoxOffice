@@ -7,9 +7,9 @@ namespace FoxSuite.App;
 public sealed class InspectorPage : WorkspacePage
 {
     private readonly TextBox input = Ui.Field("任意本地文件");
-    private readonly TextBox result = new() { IsReadOnly = true, AcceptsReturn = true, MinHeight = 430, FontFamily = new Avalonia.Media.FontFamily("monospace"), TextWrapping = Avalonia.Media.TextWrapping.Wrap };
-    private readonly ProgressBar scanProgress = new() { Minimum = 0, Maximum = 100, ShowProgressText = true };
-    private BinaryInspection? current;
+    private readonly CheckBox clamAv = new() { Content = "调用本机 ClamAV（clamscan；缺失时明确标记 Unavailable）" };
+    private readonly TextBox result = new() { IsReadOnly = true, AcceptsReturn = true, MinHeight = 470, FontFamily = new Avalonia.Media.FontFamily("monospace"), TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+    private DeepScanReport? current;
 
     public InspectorPage()
     {
@@ -18,9 +18,9 @@ public sealed class InspectorPage : WorkspacePage
             Spacing = 10,
             Children =
             {
-                Ui.Fields(input, Ui.Button("选择文件", Choose)),
-                Ui.Actions(Ui.Button("开始静态检查", Scan, true), Ui.Button("导出 JSON 报告", Export)),
-                scanProgress
+                Ui.Fields(input, Ui.Button("选择文件", Choose)), clamAv,
+                Ui.Actions(Ui.Button("开始 XYZ 三向扫描", Scan, true), Ui.Button("导出 JSON 报告", Export)),
+                Ui.Text(DeepScanReport.Boundary, 12, true)
             }
         };
         var body = new Grid
@@ -29,8 +29,8 @@ public sealed class InspectorPage : WorkspacePage
             Children = { controls, new Border { Classes = { "card" }, Child = new ScrollViewer { Content = result }, Margin = new Avalonia.Thickness(0, 14, 0, 0) } }
         };
         Grid.SetRow(body.Children[1], 1);
-        InitializePage("二进制检查", "单遍流式摘要与熵、文件头和限量字符串；不把高熵、签名或文件扩展名当作安全结论。", body);
-        Status.Text = BinaryInspection.Boundary;
+        InitializePage("二进制与二进制流 XYZ", "X：字节/指令与 shellcode 启发式；Y：OOXML、ZIP 嵌套、外部关系、宏与历史层；Z：Authenticode 与可选 ClamAV。", body);
+        Status.Text = DeepScanReport.Boundary;
     }
 
     private async Task Choose()
@@ -41,31 +41,31 @@ public sealed class InspectorPage : WorkspacePage
 
     private async Task Scan()
     {
-        string path = Required(input, "文件路径");
-        current = null; result.Text = ""; scanProgress.Value = 0;
-        await Execute("正在单遍扫描…", async token =>
+        string path = Required(input, "文件路径"); bool useAv = clamAv.IsChecked == true;
+        current = null; result.Text = "";
+        await Execute("正在执行 XYZ 深度扫描…", async token =>
         {
-            long length = new FileInfo(path).Length;
-            var progress = new Progress<long>(read => scanProgress.Value = length == 0 ? 100 : Math.Min(100, read * 100d / length));
-            var report = await BinaryInspector.InspectAsync(path, progress, token);
-            current = report;
-            result.Text = Format(report);
-            scanProgress.Value = 100;
-            return $"扫描完成：{report.Length:N0} 字节，{report.Format}。";
+            var report = await BinaryDeepScanner.ScanFileAsync(path, useAv, token);
+            current = report; result.Text = Format(report);
+            return $"扫描完成：{report.Basic.Length:N0} 字节，{report.Findings.Count} 条观察，{report.DocumentLayers} 个文档层。";
         });
     }
 
-    private static string Format(BinaryInspection report) =>
-        $"长度：{report.Length:N0} 字节\nSHA-256：{report.Sha256}\nSHA-512：{report.Sha512}\n" +
-        $"Shannon 熵：{report.ShannonEntropy:F6} bit/byte\n格式：{report.Format}\n架构：{report.Architecture}\n字节序：{report.Endianness}\n{report.Details}\n\n" +
-        $"ASCII 字符串（最多 128 条）：\n{string.Join(Environment.NewLine, report.AsciiStrings)}\n\n" +
-        $"UTF-16LE 字符串（最多 128 条）：\n{string.Join(Environment.NewLine, report.Utf16Strings)}\n\n" +
-        $"字符串已截断：{report.StringsTruncated}\n{BinaryInspection.Boundary}";
+    private static string Format(DeepScanReport report)
+    {
+        var basic = report.Basic;
+        return $"长度：{basic.Length:N0} 字节\nSHA-256：{basic.Sha256}\nSHA-512：{basic.Sha512}\nShannon 熵：{basic.ShannonEntropy:F6} bit/byte\n" +
+               $"格式：{basic.Format}\n架构：{basic.Architecture}\n字节序：{basic.Endianness}\n{basic.Details}\n样本：{report.SampledBytes:N0} 字节；截断：{report.SampleTruncated}\n\n" +
+               $"【XYZ 观察】\n{string.Join(Environment.NewLine, report.Findings.Select(x => $"[{x.Axis}/{x.Severity}] {x.Code}：{x.Detail}"))}\n\n" +
+               $"【Z / ClamAV】{report.Antivirus.Status}（退出码 {report.Antivirus.ExitCode?.ToString() ?? "未运行"}）\n{report.Antivirus.Detail}\n\n" +
+               $"【Z / Authenticode】{report.Authenticode.Status}\n签名者：{report.Authenticode.Signer}\n{report.Authenticode.Detail}\n\n" +
+               $"【基础字符串】\n{string.Join(Environment.NewLine, basic.AsciiStrings.Take(64))}\n\n{DeepScanReport.Boundary}";
+    }
 
     private async Task Export()
     {
         if (current is not { } report) { Status.Text = "请先完成一次扫描。"; return; }
-        string? path = await PickSave("导出检查报告", "binary-inspection.json", "json");
+        string? path = await PickSave("导出 XYZ 检查报告", "binary-xyz-report.json", "json");
         if (path is null) return;
         await Execute("正在导出报告…", async token =>
         {

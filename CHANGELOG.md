@@ -1,5 +1,16 @@
 # 更新记录
 
+## 0.6.0
+
+- 新增 VeraCryFox Lifox 原生引擎、面板挂载研究卷及加密清单；卷更新强制另存新文件。
+- 新增 FOXENC2 大文件分块认证加密，绑定完整头、块序号、结束标志和明文长度，并验证截断与尾部数据。
+- 新增 OS CSPRNG／RDRAND 混合随机适配器、随机编码、密码、UUID、RSA／ECDSA／Ed25519 与 Twofish256 对称密钥生成。
+- 新增 FOXKEY 私钥加密封装、多算法签名验签、X.509 系统链与可选在线吊销检查。
+- 新增文件和二进制流 XYZ 静态分析、嵌套 OOXML／历史层检查、Authenticode 与可选 ClamAV 协作。
+- 新增 Windows 系统字体只读目录、DOCX／DOTX 原生字体写入及 DOC／DOT LibreOffice 转换边界。
+- 修复嵌套 ZIP 非可寻址流回退、VeraCryFox 清单长度验证及解密进度误导问题。
+- 新增 Windows 自包含打包和覆盖篡改、错误密码、截断、卷完整性及四算法密钥的回归测试。
+
 ## 0.5.0
 
 - 新增 Avalonia 跨平台 FoxSuite 单体界面，保留 FoxOffice.Core 与 foxoffice CLI 兼容入口。
